@@ -1,6 +1,8 @@
 # NetherAddons : spécifications
 
-**Go pour programmer : non donné.** Version 4 du 27 décembre 2026.
+**Go pour programmer : donné le 27 décembre 2026 pour les lots 0 à 2** (socle, régions, marais complet), avec une pause après chacun. Les lots suivants attendent un nouveau go.
+
+Avancement : [plan et recette](commun/plan-et-recette.md).
 
 Six biomes pour le Nether d'*Amelaye in Minerland* (AIM), chacun avec un grand site et son boss, une merveille sans combat, trois petites structures et quatre créatures. Le Nether classique reste en place et reçoit quatre lieux rares.
 

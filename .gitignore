@@ -1,0 +1,7 @@
+# Dépendances locales (jeu, mods, moteur) : tools/fetch_deps.sh
+.deps/
+# Serveur de développement : tools/server.sh
+.run/
+tests/_tmp/
+dist/
+.DS_Store

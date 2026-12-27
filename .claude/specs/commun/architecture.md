@@ -6,7 +6,11 @@ Vérifié dans les sources de `nether` (5480dba) et `technic` (856ee6a), version
 ```
 netheraddons/
   mod.conf  init.lua  settingtypes.txt  locale/
+  src/biomes.lua         identifiants, noms, poids par défaut
+  src/config.lua         réglages, avec contrôle
   src/regions.lua        étage, région, biome d'une position (fonctions pures)
+  src/worldgen_guard.lua prévient si la carte change sur un monde commencé
+  src/commands.lua       commandes admin
   src/mapgen.lua         la passe unique
   src/biomes/*.lua       un fichier par biome
   src/structures/        placement, assemblage, plans, coffres, arènes

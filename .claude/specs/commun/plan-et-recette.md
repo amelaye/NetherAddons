@@ -4,7 +4,7 @@ Chaque lot est jouable et validé avant le suivant.
 
 | Lot | Contenu | Validé quand |
 |---|---|---|
-| 0. Socle | Mod vide, réglages, `/na_ou`, monde de test | Il charge sans erreur avec et sans Technic |
+| 0. Socle ✔ | Mod vide, réglages, `/na_ou`, monde de test | Il charge sans erreur avec et sans Technic |
 | 1. Régions | Six biomes repeints, sans relief | Même graine, même carte dans deux ordres d'exploration |
 | 2. Marais complet | Relief, geysers, gaz, 4 créatures, 3 petites structures | Une heure de jeu agréable, portails sûrs |
 | 3. L'Alambic Noyé | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
@@ -46,4 +46,6 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-27 : specs rangées dans `.claude/specs/`, un fichier par biome.
 - 2026-12-27 : le Nether s'étend de -5000 à -10000.
 - 2026-12-27 : la Cour du Roi Parti est validée ; le Roi hante encore le serveur, comme une présence sans combat.
+- 2026-12-27 : lot 0 terminé. La carte des biomes est calculée sans lire le monde, et testée identique dans le moteur 5.15.1 et avec luajit.
+- 2026-12-27 : la signature de la carte est gardée dans le monde ; un réglage changé après coup est signalé dans le journal.
 - 2026-12-27 : combinaison antiradiation fournie par `hazmat_suit`, pas de doublon dans le mod.

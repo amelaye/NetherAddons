@@ -1,0 +1,16 @@
+# textdomain: netheraddons
+Nether classique=Classic Nether
+Marais sulfuriques=Sulfuric Marshes
+Cimetière des Titans=Titans' Graveyard
+Désert d'obsidienne=Obsidian Desert
+Terres mécaniques=Mechanical Lands
+Entrailles du Nether=Bowels of the Nether
+Abysses irradiés=Irradiated Abyss
+Indique l'étage, la région et le biome où tu te trouves=Shows the stage, region and biome you are in
+Trouve la région la plus proche d'un biome=Finds the nearest region of a biome
+Tu dois être en jeu.=You must be in game.
+Tu es hors des étages du Nether (de @1 à @2).=You are outside the Nether stages (from @1 to @2).
+Étage @1, @2. Centre de la région : @3, @4. Frontière à @5 nœuds environ.=Stage @1, @2. Region centre: @3, @4. Border about @5 nodes away.
+Biomes possibles : @1=Possible biomes: @1
+Aucune région de ce biome à proximité.=No region of this biome nearby.
+@1 : étage @2, centre en @3, @4, altitudes @5 à @6, à @7 nœuds.=@1: stage @2, centre at @3, @4, altitudes @5 to @6, @7 nodes away.

@@ -3,7 +3,16 @@
 Mod Luanti pour le serveur *Amelaye in Minerland* (AIM), pacifique et semi-roleplay : six biomes, leurs structures, leurs créatures et leurs boss dans le Nether du mod `nether`, avec une passerelle vers Technic. Production : Luanti 5.15.1.
 
 ## Règle numéro un
-**Aucun code du mod (Lua, `mod.conf`, schématiques, textures) avant le go explicite de l'utilisatrice ou de l'utilisateur.** Tant que `.claude/specs/README.md` indique « Go : non donné » (ligne « Go pour programmer »), on ne touche qu'aux specs, skills et agents.
+**Aucun code du mod au-delà des lots autorisés.** La ligne « Go pour programmer » de `.claude/specs/README.md` dit lesquels. S'arrêter après chaque lot pour montrer le résultat. Pour les autres lots, on ne touche qu'aux specs, skills et agents.
+
+## Commandes
+```sh
+make check         # luacheck et tests simulés, après chaque modification
+make itest         # vrai serveur 5.15.1, monde jetable, sans puis avec Technic
+make carte SEED=1  # dessine la carte des biomes dans .run/
+make server-start  # serveur d'essai, 127.0.0.1:30011, nom « dev » ; server-stop, server-restart
+make deps          # copie moteur et mods dans .deps/ depuis ../chester et ../Awards
+```
 
 ## Où lire quoi
 - `.claude/specs/README.md` : sommaire, statut, décisions à prendre
