@@ -1,0 +1,86 @@
+# Le cimetière des Titans
+
+| Fiche | |
+|---|---|
+| Étage | I et II |
+| Ressource | Os pétrifié |
+| Grand site | La Nef des Côtes, au plus 112 × 48 × 112 |
+| Boss | L'Inachevé (480 PV, armure 70) |
+| Teintes | `#E8DFC8` `#B5A888` `#6F6A62` `#2F3440` |
+| Lumière signature | `#7FC4FF` bleu moelle |
+
+## Biome
+**En une phrase :** on prend ça pour une colline, puis on voit les dents.
+
+| Élément | Contenu |
+|---|---|
+| Ambiance | Brume ivoire et bleu froid, vue 110 nœuds, vent dans les os, silence |
+| Roche, sol | `bone_dust` (sol), `ossuary_rock`, `fossil_marl` |
+| Lumière | `marrow_glow`, moelle bleutée visible dans les os brisés |
+| Flore | Lichen d'os, fleurs-osselets, mousse funéraire |
+| Relief | Côtes en arches de 15 à 35 nœuds, vertèbres en gradins, mains à demi enfouies |
+
+**Crânes pénétrables**, en trois tailles (9, 17 et 29 nœuds). On entre par l'orbite, la mâchoire ou une fracture. Un sur trois est habité.
+
+**Os sonores.** Certaines côtes frappées donnent une note. Cinq côtes jouées dans l'ordre gravé sur une stèle ouvrent une cache.
+
+**Ressource : os pétrifié** (`petrified_bone`), dans les grands os. Sert aux outils solides, aux blocs sculptés et à l'engrais.
+
+## Créatures
+| Créature | PV | Dégâts | Comportement | Butin |
+|---|---|---|---|---|
+| **Porte-crâne**, bernard-l'ermite logé dans un crâne | 40 | 5 | Neutre. Invulnérable de face, il faut le contourner | Carapace-crâne |
+| **Croque-moelle**, chien-scarabée | 18 | 4 | En meute de 3 à 5. Fuit la lumière vive | Mandibule |
+| **Carillonneur**, colonne de vertèbres flottante | 16 | 0 | Sonne et réveille tout à 24 nœuds. À neutraliser d'abord, ou à éviter | Vertèbre sonore |
+| **Fossoyeur doux**, grande silhouette à la pelle | 60 | 8 | Enterre ce qui traîne au sol. Ne se bat que si on pille devant lui ; déterrer son tas rend tout | Pelle d'os (rare) |
+
+## Grand site : La Nef des Côtes
+Place trouvée 77 %, tirage 40 %, ~17 sites attendus. Méthode et définitions dans [les règles de structures](../commun/structures.md).
+
+**L'idée :** une cathédrale bâtie *dans* un titan agenouillé. Ses côtes sont les arcs, sa colonne est la voûte.
+
+**Silhouette :** un géant penché, front contre terre, une main ouverte tenant une lanterne bleue grande comme une maison.
+
+```
+            ___vertèbres-gradins___
+        ___/ ∩  ∩  ∩  ∩  ∩  ∩  ∩   \___
+   ____/     │  │  │  │  │  │  │       \
+  / ◉   \____│__│__│__│__│__│__│__      \___
+ │ crâne  gorge   nef   cloche  chœur    bassin
+  \_/\/\_/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
+     ✋ lanterne        cryptes sous la nef
+```
+
+- **Approche :** la lanterne se voit d'abord. En s'approchant, on comprend que le rocher d'à côté est une phalange.
+- **Parcours :** entrée par l'orbite, descente de la gorge, puis la nef : 60 nœuds de long, vitraux d'ambre tendus entre les côtes. Dessous, des cryptes assemblées au hasard. On y trouve trois battants d'os.
+- **Retournement :** à la place du cœur pend une cloche. Avec les trois battants, elle sonne, et la cage thoracique **s'écarte d'un nœud, puis se referme**. Le titan a respiré. Les battants retombent au sol : gardez-les pour le boss.
+- **Secret :** la main se gravit de doigt en doigt ; la lanterne abrite l'atelier du dernier sculpteur.
+- **Après la victoire :** les orbites s'illuminent en bleu et un chœur de vent répond à la cloche.
+
+## Boss : L'Inachevé
+Le buste d'un titan que quelqu'un a tenté de finir avec les os des autres. Il ne tient debout que parce qu'il se reconstruit.
+1. **Deux bras :** il balaie et frappe le sol. Chaque bras a ses propres PV (80).
+2. **Il se répare** en arrachant les piliers d'os de l'arène. Les briser avant lui l'en empêche, mais prive aussi le joueur d'abris.
+3. **À 20 % :** il cesse d'attaquer et tend la main. Le frapper finit le combat. Poser les trois battants dans sa paume aussi, et le butin change.
+
+## Merveille : Le Berceau
+**L'idée :** au fond d'une vallée d'os, un berceau de 40 nœuds. Les titans avaient des enfants.
+
+- **Au loin :** un mobile d'astres en os pend du plafond. Il tourne encore.
+- **On découvre :** un petit squelette endormi sous une couverture de mousse funéraire, un hochet grand comme un puits, et des dessins gravés à hauteur de titan. On y voit de minuscules bonshommes : nous.
+- **Le geste :** quatre étoiles du mobile sont tombées dans la vallée. Les raccrocher relance la berceuse.
+- **Surprise :** tant que la berceuse joue, aucune créature du cimetière n'attaque à 80 nœuds. Un Fossoyeur doux vient s'asseoir près du berceau.
+- **Butin :** une boîte à musique. Et rien à piller : le mod n'y met aucun coffre.
+
+## Petites structures
+
+| Structure | L'idée |
+|---|---|
+| Orchestre des côtes | Cinq côtes à faire sonner dans l'ordre |
+| Chalet du crâne | Une maison chaleureuse dans un crâne, feu allumé, personne |
+| Partie interrompue | Deux squelettes de géants devant un jeu d'osselets grands comme des chariots |
+
+## Butin propre au biome
+- **Fabrication clé :** Pioche d'os pétrifié. Rapide sur le verre volcanique du désert.
+- **Trophée (vaincu) :** Poing inachevé. Coup chargé qui repousse tout à 5 nœuds.
+- **Trophée (apaisé) :** Main tendue. Fait surgir 8 s un pont d'os de 12 nœuds.

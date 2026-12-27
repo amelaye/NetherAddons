@@ -1,0 +1,82 @@
+# Architecture technique
+
+Vérifié dans les sources de `nether` (5480dba) et `technic` (856ee6a), versions retenues par l'audit du serveur, dans `mobs_redo` (20261224, un peu plus récent que l'audit) et dans la documentation de Luanti **5.15.1**, la version de production. Voir [le serveur AIM](serveur-aim.md).
+
+## Arborescence prévue
+```
+netheraddons/
+  mod.conf  init.lua  settingtypes.txt  locale/
+  src/regions.lua        étage, région, biome d'une position (fonctions pures)
+  src/mapgen.lua         la passe unique
+  src/biomes/*.lua       un fichier par biome
+  src/structures/        placement, assemblage, plans, coffres, arènes
+  src/mobs/              une créature par fichier, bosses/, moteur de boss
+  src/ambiance.lua       ciel, brouillard, sons, tempêtes
+  src/radiation.lua      dose, compteur Geiger, décontamination
+  src/technic/           passerelle, chargée seulement si Technic est là
+  src/items.lua          ressources, outils, recettes, trophées
+  schematics/ textures/ models/ sounds/  tests/
+```
+
+`mod.conf` : `depends = default, stairs, nether, mobs` et `optional_depends = technic, climate_api, 3d_armor`. La dépendance dure à `nether` garantit que notre `register_on_generated` est enregistré après le sien.
+
+Si `nether.NETHER_REALM_ENABLED` ou `nether.useBiomes` est faux (monde en v6), le mod enregistre ses blocs, coupe sa génération et l'écrit dans les logs.
+
+## Contraintes vérifiées
+
+| Constat | Conséquence |
+|---|---|
+| `nether` génère dans le thread principal et réécrit la roche et l'air | Notre passe s'exécute après, dans le même environnement |
+| Les callbacks partagent le même VoxelManip, sa zone déborde de `minp..maxp` | N'écrire que dans `minp..maxp` |
+| `place_schematic_on_vmanip` écrit aussi dans le débord | Lire les plans avec `core.read_schematic` et copier nous-mêmes la partie utile |
+| `nether` règle la lumière avant nous | Refaire `calc_lighting` après nos lampes |
+| Un portail refuse un volume contenant un bloc sans `is_ground_content` | `is_ground_content = true` sur le terrain naturel, `false` sur les structures |
+| `find_nether_ground_y` devine le sol par le bruit, sans lire nos reliefs | Tester l'arrivée des portails dans les dunes et les mares |
+| `xnether` pose arbres et herbes sur `nether:rack` et `nether:rack_deep` | Les effacer dans nos biomes, avec les minerais `xnether:rack_with_gold` |
+| `livingnether` fait apparaître ses créatures sur les blocs du Nether classique | Rien à faire : nos sols sont différents, les deux bestiaires ne se mélangent pas |
+| Avec `remove_far_mobs` (actif par défaut), un `monster` non apprivoisé n'est pas sauvegardé | L'état du combat vit dans l'autel, pas dans le boss |
+| `mob_active_limit` peut supprimer une créature à l'activation | L'autel détecte l'absence du boss et se remet en veille |
+| Technic lance chaque seconde un calcul sur **chaque bloc** du groupe `radioactive` | La roche et les boues des Abysses n'ont jamais ce groupe : la dose se calcule par joueur |
+| `mobs:boom` détruit des blocs | Les boss utilisent des dégâts de zone maison |
+
+## Placement des grands sites
+Fonction pure de (graine, étage, région), en cache :
+1. Tirage de présence.
+2. Recherche autour du centre (±200 nœuds) avec le bruit de `nether.mapgen.get_cave_perlin_at`, à graine fixe.
+3. Rejet si un point de l'emprise a un bruit < 0,42 : le manteau de lave commence en dessous de 0,4.
+4. Meilleur candidat : le plus d'air déjà présent. Aucun candidat, aucun site.
+5. Chaque chunk qui coupe l'emprise pose sa tranche. Pas de `prob` aléatoire dans les plans.
+
+La recherche peut être coûteuse : au plus 1 500 échantillons grossiers, affinés sur les 10 meilleurs. L'écart avec le taux de placement simulé (4 000 essais) est à mesurer.
+
+## Moteur de boss
+- **Autel** (métadonnées) : `veille`, `combat`, `vaincu`, date de renaissance, participants.
+- **Machine à états** par boss : phases déclarées en table (seuil de PV, entrée, attaques, délais), jouée depuis `do_custom`.
+- **Fin du combat** par `on_die` uniquement. Toute autre disparition remet l'autel en veille.
+- **Coffre par joueur** : clé (site, joueur, numéro de renaissance) en mod storage.
+- **Arène** : zone interrogée par une surcharge de `core.is_protected` qui appelle toujours l'ancienne fonction.
+- **Barre de vie** : HUD pour les seuls joueurs de l'arène, retirée à la sortie, à la mort et à la déconnexion.
+
+## Mécanismes de site
+- **Horloge Zéro :** minuteur de nœud sur l'autel ; il échange au plus 40 portes et vérifie qu'elles sont libres.
+- **Castel-Cœur :** le battement est surtout sonore et visuel par joueur. Seules les valves changent d'état, et seulement avec un joueur à moins de 32 nœuds.
+- **Respiration de la Nef :** événement unique, étalé sur plusieurs pas serveur.
+
+## Budgets
+Valeurs cibles, à mesurer sur la machine du serveur :
+
+| Poste | Cible |
+|---|---|
+| Surcoût moyen par mapchunk du Nether | ≤ 30 % du temps de `nether` seul |
+| Pire chunk (tranche de grand site) | ≤ 2 × le temps de `nether` seul |
+| Créatures actives par joueur | ≤ 12 |
+| Dose de radiation | ≤ 0,5 ms par pas à 20 joueurs |
+| Ambiance et tempêtes | ≤ 1 ms par pas à 20 joueurs |
+
+ABM : à éviter. Préférer les minuteurs de nœud ; sinon, borner `min_y` et `max_y` au Nether.
+
+## Réglages (`netheraddons_*`)
+Poids de chaque biome par étage, taille des régions, présence des grands sites, délai de renaissance, multiplicateur de PV des boss, tempêtes, réponse immunitaire, vitesse de la dose, usure du Rouillard.
+
+## Commandes admin
+`/na_ou` (étage, région, biome, site), `/na_cherche <biome|site>`, `/na_boss reset`, `/na_visite` (aller au prochain site). Privilège `server`.
