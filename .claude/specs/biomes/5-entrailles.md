@@ -15,9 +15,9 @@
 | Élément | Contenu |
 |---|---|
 | Ambiance | Rouge sombre et rose nacré, vue 50 nœuds, battement de cœur sourd |
-| Roche, sol | `living_flesh`, `sinew_wall`, `membrane` (translucide, laisse filtrer la lumière) |
+| Roche, sol | `living_flesh`, `dark_flesh`, `pale_flesh`, sol de `villi`, `sinew_wall`, filons de `nacre`, `membrane` (translucide, laisse filtrer la lumière) |
 | Lumière | `biolume_node`, bulbes qui pulsent avec le cœur |
-| Liquide | `ichor_source` : ralentit, soigne les créatures du biome |
+| Liquide | `ichor_source`, en lacs bordés de nacre : ralentit, soigne les créatures du biome |
 | Flore | Racines-veines, villosités, plantes carnivores |
 | Relief | Boyaux étroits ouvrant sur de vastes poches, ponts de tendons, valves |
 

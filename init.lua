@@ -1,7 +1,7 @@
 -- Nether Addons : chargement ordonné, rien d'autre.
 -- Specs : .claude/specs/README.md
 
-netheraddons = { version = "0.1.0" }
+netheraddons = { version = "0.2.0" }
 
 local src = core.get_modpath("netheraddons") .. "/src/"
 
@@ -9,6 +9,7 @@ netheraddons.biomes = dofile(src .. "biomes.lua")
 netheraddons.config = dofile(src .. "config.lua")(netheraddons.biomes)
 
 local Regions = dofile(src .. "regions.lua")
+local nodes = dofile(src .. "nodes.lua")
 
 -- Le mod nether peut être présent mais son royaume désactivé (réglage nether_realm_enabled, ou monde en v6).
 -- On garde alors les objets du mod, sans génération ni commandes de carte.
@@ -24,6 +25,8 @@ if netheraddons.realm_enabled then
 		biomes = netheraddons.biomes.order,
 	})
 	dofile(src .. "worldgen_guard.lua")(core.get_mod_storage(), netheraddons.regions)
+	netheraddons.lakes = dofile(src .. "lakes.lua")(netheraddons.regions, nodes.palette)
+	netheraddons.mapgen_stats = dofile(src .. "mapgen.lua")(netheraddons.regions, nodes.palette, netheraddons.lakes)
 	dofile(src .. "commands.lua")(netheraddons.regions, netheraddons.biomes)
 	core.log("action", ("[netheraddons] %s chargé : Nether de %d à %d, Technic %s"):format(
 		netheraddons.version, nether.DEPTH_CEILING, nether.DEPTH_FLOOR,

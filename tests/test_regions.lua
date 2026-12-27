@@ -66,6 +66,18 @@ T.describe("étages", function()
 			end
 		end
 	end)
+	T.it("single_stage n'annonce un étage que s'il est le seul, partout", function()
+		local found = 0
+		for y = -9830, -5170, 37 do
+			local stage = r:single_stage(y - 40, y + 39)
+			for i = 1, stage and 60 or 0 do
+				T.eq(r:stage_at(i * 911, y - 40, i * 577), stage)
+				T.eq(r:stage_at(i * 911, y + 39, i * 577), stage)
+			end
+			if stage then found = found + 1 end
+		end
+		T.ok(found > 90, found .. " tranches")
+	end)
 	T.it("suivent d'autres profondeurs", function()
 		local d = make("42", { ceiling = -5000, floor = -11000 })
 		T.eq(d:stage_at(0, -10800, 0), 3)
@@ -114,6 +126,21 @@ T.describe("régions", function()
 			prev, prev_edge = c, edge
 		end
 		T.ok(crossings > 5)
+	end)
+	T.it("le voisin annoncé près d'une frontière est bien le biome d'en face", function()
+		local r, checked = make("voisin"), 0
+		for x = -6000, 6000 do
+			local c, edge, near = r:cell_at(3, x, 777)
+			if edge < 2 then
+				local found
+				for d = -8, 8 do for e = -8, 8, 4 do
+					if r:cell_at(3, x + d, 777 + e).biome == near.biome then found = true end
+				end end
+				T.ok(found and near.biome ~= c.biome, "à " .. x)
+				checked = checked + 1
+			end
+		end
+		T.ok(checked > 10)
 	end)
 	T.it("les proportions des specs sont respectées, sans biome interdit dans un étage", function()
 		local r = make("proportions")

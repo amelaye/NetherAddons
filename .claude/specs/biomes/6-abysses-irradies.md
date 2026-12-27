@@ -18,9 +18,9 @@ Tout le biome tient dans ce contraste : une **nature** sombre et féerique (imag
 | Élément | Contenu |
 |---|---|
 | Ambiance | Presque noir, vue 70 nœuds, spores vertes en suspension, crépitement lointain |
-| Roche, sol | `abyss_rock` noire, `abyss_rock_veined` veinée de vert fluorescent, `abyss_moss` |
+| Roche, sol | `abyss_rock` noire, `abyss_rock_veined` veinée de vert fluorescent, `mutant_rock`, `abyss_moss`, `blood_lichen`, `cracked_concrete` des anciennes installations, plafonds de `root_mat`, rives de `radioactive_crust` |
 | Lumière | La flore d'abord. Un halo discret si le client le permet |
-| Liquides | `radioactive_sludge` (épaisse, ralentit), `toxic_pool` (2 PV/s) |
+| Liquides | De **vrais lacs**, de 20 à 60 nœuds, avec îlots : `radioactive_sludge` (épaisse, ralentit, très lumineuse) deux fois sur trois, sinon `toxic_pool` (2 PV/s). En attendant la dose, la boue inflige 1 PV/s |
 | Relief | Coussins de mousse en gradins, troncs pétrifiés géants, tuyaux éventrés d'où coule la boue |
 
 **Flore**

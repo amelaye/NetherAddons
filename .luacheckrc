@@ -12,8 +12,14 @@ read_globals = {
 	string = { fields = { "split", "trim" } },
 	table = { fields = { "copy", "indexof" } },
 	-- mods tiers (lecture seule)
-	"nether", "mobs", "technic", "default", "stairs", "armor",
+	"mobs", "technic", "default", "stairs", "armor",
+	nether = { other_fields = true, fields = {
+		find_nether_ground_y = { read_only = false },
+		-- branchements voulus, expliqués dans src/mapgen.lua
+		mapgen = { other_fields = true, fields = { decorate_dungeons = { read_only = false } } },
+	} },
 }
-files["tests/"] = { globals = { "core", "nether", "netheraddons" } }
+files["tests/"] = { globals = { "core", "nether", "netheraddons", "default" } }
+files["tools/netheraddons_apercu/"] = { globals = { "core" } }
 files["tests/integration/"] = { globals = { "core" } }
 exclude_files = { ".deps/", ".run/", "tests/_tmp/", "dist/" }

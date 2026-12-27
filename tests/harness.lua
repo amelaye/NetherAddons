@@ -27,8 +27,9 @@ end
 -- Faux moteur : le strict nécessaire pour charger init.lua
 function T.env(opts)
 	opts = opts or {}
-	local env = { settings = opts.settings or {}, logs = {}, commands = {}, players = {}, storage = opts.storage or {} }
-	string.trim = function(s) return (s:gsub("^%s*(.-)%s*$", "%1")) end -- luacheck: ignore 142 122
+	local env = { settings = opts.settings or {}, storage = opts.storage or {}, logs = {}, commands = {}, players = {},
+		nodes = {} }
+	string.trim = function(s) return (s:gsub("^%s*(.-)%s*$", "%1")) end -- luacheck: ignore
 	core = {
 		settings = { get = function(_, k) return env.settings[k] end },
 		get_modpath = function(m)
@@ -48,6 +49,12 @@ function T.env(opts)
 				set_string = function(_, k, v) env.storage[k] = v end,
 			}
 		end,
+		register_node = function(name, def)
+			assert(not env.nodes[name], "bloc en double : " .. name)
+			env.nodes[name] = def
+		end,
+		get_content_id = function(name) return name end,
+		register_on_generated = function() end,
 		register_chatcommand = function(name, def) env.commands[name] = def end,
 		get_player_by_name = function(name)
 			local pos = env.players[name]
@@ -55,8 +62,17 @@ function T.env(opts)
 		end,
 		log = function(level, text) env.logs[#env.logs + 1] = level .. ": " .. (text or "") end,
 	}
-	nether = { NETHER_REALM_ENABLED = opts.realm ~= false, useBiomes = true,
+	nether = {
+		NETHER_REALM_ENABLED = opts.realm ~= false, useBiomes = true,
+		mapgen = { decorate_dungeons = function() end },
 		DEPTH_CEILING = opts.ceiling or -5000, DEPTH_FLOOR = opts.floor or -10000 }
+	table.copy = function(t) -- luacheck: ignore
+		local c = {}
+		for k, v in pairs(t) do c[k] = v end
+		return c
+	end
+	local sounds = setmetatable({}, { __index = function() return function() return {} end end })
+	default = sounds
 	netheraddons = nil
 	dofile(T.root .. "/init.lua")
 	env.log = table.concat(env.logs, "\n")

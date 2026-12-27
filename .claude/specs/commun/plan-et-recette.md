@@ -5,7 +5,7 @@ Chaque lot est jouable et validé avant le suivant.
 | Lot | Contenu | Validé quand |
 |---|---|---|
 | 0. Socle ✔ | Mod vide, réglages, `/na_ou`, monde de test | Il charge sans erreur avec et sans Technic |
-| 1. Régions | Six biomes repeints, sans relief | Même graine, même carte dans deux ordres d'exploration |
+| 1. Régions ✔ | Six biomes repeints, sans relief | Même graine, même carte dans deux ordres d'exploration |
 | 2. Marais complet | Relief, geysers, gaz, 4 créatures, 3 petites structures | Une heure de jeu agréable, portails sûrs |
 | 3. L'Alambic Noyé | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
 | 4. Titans | Biome, Nef des Côtes, L'Inachevé | Idem |
@@ -20,6 +20,13 @@ Chaque lot est jouable et validé avant le suivant.
 Les lots 2 et 3 forment une **tranche complète** : tout ce qui sera réutilisé ensuite y est éprouvé.
 
 Une merveille peut être avancée dans le lot de son biome si le temps le permet : c'est un bon premier essai d'assemblage, sans boss.
+
+## Reprise
+Arrêté le 27 décembre 2026 après le lot 1.
+- **À faire d'abord :** relancer `make itest` et `make apercu`. Le dernier test complet réussi date d'avant le passage aux textures 16 × 16 ; celui d'après a été interrompu. Seuls les textures et leur affichage ont changé entre les deux.
+- **À demander :** l'avis sur les textures en style Minecraft.
+- **Ensuite :** lot 2, le marais complet.
+- **Jamais testé :** la connexion d'un vrai joueur, et l'arrivée réelle d'un portail (seul le calcul de sa position au-dessus des lacs l'est).
 
 ## Tests automatiques
 - Fonctions pures (régions, tirages, placement) testables avec `luajit`, sans le jeu.
@@ -48,4 +55,9 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-27 : la Cour du Roi Parti est validée ; le Roi hante encore le serveur, comme une présence sans combat.
 - 2026-12-27 : lot 0 terminé. La carte des biomes est calculée sans lire le monde, et testée identique dans le moteur 5.15.1 et avec luajit.
 - 2026-12-27 : la signature de la carte est gardée dans le monde ; un réglage changé après coup est signalé dans le journal.
+- 2026-12-27 : lot 1 terminé. Coût mesuré : environ un quart à un tiers du temps de `nether` par chunk peint, sur le poste de développement.
+- 2026-12-27 : peinture branchée sur `nether.mapgen.decorate_dungeons` plutôt que dans une passe séparée, deux fois plus coûteuse.
+- 2026-12-27 : lacs ajoutés dès le lot 1 (Abysses, marais, Entrailles) et matières doublées, après retour sur l'aperçu.
+- 2026-12-27 : textures en style Minecraft par défaut, 16 × 16. Deux essais écartés : contours noirs (« trop dessinées »), puis reliefs éclairés (« trop détaillées »).
+- 2026-12-27 : lacs et matières compris, la peinture coûte 28 à 34 % du temps de `nether` par chunk, pour une cible de 30 %. À remesurer sur le serveur.
 - 2026-12-27 : combinaison antiradiation fournie par `hazmat_suit`, pas de doublon dans le mod.

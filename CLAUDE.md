@@ -9,6 +9,8 @@ Mod Luanti pour le serveur *Amelaye in Minerland* (AIM), pacifique et semi-rolep
 ```sh
 make check         # luacheck et tests simulés, après chaque modification
 make itest         # vrai serveur 5.15.1, monde jetable, sans puis avec Technic
+make apercu        # dessine une vraie caverne de chaque biome dans .run/apercu/ : à regarder après tout changement d'allure
+make textures      # refait les textures de terrain et une planche dans .run/textures.png
 make carte SEED=1  # dessine la carte des biomes dans .run/
 make server-start  # serveur d'essai, 127.0.0.1:30011, nom « dev » ; server-stop, server-restart
 make deps          # copie moteur et mods dans .deps/ depuis ../chester et ../Awards

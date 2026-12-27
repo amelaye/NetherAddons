@@ -15,7 +15,7 @@
 | Élément | Contenu |
 |---|---|
 | Ambiance | Brume ivoire et bleu froid, vue 110 nœuds, vent dans les os, silence |
-| Roche, sol | `bone_dust` (sol), `ossuary_rock`, `fossil_marl` |
+| Roche, sol | `bone_dust` (sol), `funeral_moss`, `ossuary_rock`, `fossil_marl`, `grave_slate` bleutée, veines de `petrified_bone` |
 | Lumière | `marrow_glow`, moelle bleutée visible dans les os brisés |
 | Flore | Lichen d'os, fleurs-osselets, mousse funéraire |
 | Relief | Côtes en arches de 15 à 35 nœuds, vertèbres en gradins, mains à demi enfouies |

@@ -18,6 +18,8 @@ netheraddons/
   src/ambiance.lua       ciel, brouillard, sons, tempêtes
   src/radiation.lua      dose, compteur Geiger, décontamination
   src/technic/           passerelle, chargée seulement si Technic est là
+  src/nodes.lua          blocs de terrain, liquides, palette des biomes
+  src/lakes.lua          place, forme et creusement des lacs
   src/items.lua          ressources, outils, recettes, trophées
   schematics/ textures/ models/ sounds/  tests/
 ```
@@ -30,13 +32,13 @@ Si `nether.NETHER_REALM_ENABLED` ou `nether.useBiomes` est faux (monde en v6), l
 
 | Constat | Conséquence |
 |---|---|
-| `nether` génère dans le thread principal et réécrit la roche et l'air | Notre passe s'exécute après, dans le même environnement |
+| `nether` creuse dans le thread principal, puis passe ses données à `nether.mapgen.decorate_dungeons` avant de les écrire | Notre passe s'y branche : aucune copie du chunk, une seule écriture. Un contrôle prévient si une autre version ne le fait plus |
 | Les callbacks partagent le même VoxelManip, sa zone déborde de `minp..maxp` | N'écrire que dans `minp..maxp` |
 | `place_schematic_on_vmanip` écrit aussi dans le débord | Lire les plans avec `core.read_schematic` et copier nous-mêmes la partie utile |
-| `nether` règle la lumière avant nous | Refaire `calc_lighting` après nos lampes |
+| `nether` calcule la lumière après nous | Nos lampes sont prises en compte, à condition d'avoir `paramtype = "light"` |
 | Un portail refuse un volume contenant un bloc sans `is_ground_content` | `is_ground_content = true` sur le terrain naturel, `false` sur les structures |
 | `find_nether_ground_y` devine le sol par le bruit, sans lire nos reliefs | Tester l'arrivée des portails dans les dunes et les mares |
-| `xnether` pose arbres et herbes sur `nether:rack` et `nether:rack_deep` | Les effacer dans nos biomes, avec les minerais `xnether:rack_with_gold` |
+| `xnether` pose arbres et herbes sur `nether:rack` et `nether:rack_deep` | Rien à faire : nous peignons avant ses décorations, qui ne trouvent plus de `nether:rack` dans nos biomes |
 | `livingnether` fait apparaître ses créatures sur les blocs du Nether classique | Rien à faire : nos sols sont différents, les deux bestiaires ne se mélangent pas |
 | Avec `remove_far_mobs` (actif par défaut), un `monster` non apprivoisé n'est pas sauvegardé | L'état du combat vit dans l'autel, pas dans le boss |
 | `mob_active_limit` peut supprimer une créature à l'activation | L'autel détecte l'absence du boss et se remet en veille |

@@ -13,6 +13,22 @@ T.describe("chargement", function()
 	end)
 end)
 
+T.describe("blocs", function()
+	T.it("textures présentes, portails possibles, jamais dans le groupe radioactive", function()
+		local count = 0
+		for name, def in pairs(T.env().nodes) do
+			count = count + 1
+			T.eq(def.is_ground_content, true, name)
+			T.eq(def.groups.radioactive, nil, name)
+			local f = io.open(T.root .. "/textures/" .. def.tiles[1].name)
+			T.ok(f, "texture absente : " .. def.tiles[1].name)
+			f:close()
+			if def.light_source then T.eq(def.paramtype, "light", name) end
+		end
+		T.eq(count, 47 + 8)
+	end)
+end)
+
 T.describe("réglages", function()
 	T.it("poids personnalisés", function()
 		T.env({ settings = { netheraddons_weights_1 = " sulfur = 3 , classic=1" } })

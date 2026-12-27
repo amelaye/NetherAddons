@@ -15,9 +15,9 @@
 | Élément | Contenu |
 |---|---|
 | Ambiance | Brouillard jaune d'or, vue 60 nœuds, clapotis et sifflements |
-| Roche, sol | `sulfur_rock`, `sulfur_mud` (ralentit), bandes rouges de `vermilion_rock` |
+| Roche, sol | `sulfur_rock`, `sulfur_mud` (ralentit), lits de `vermilion_rock` et de `travertine`, étendues de `pumice`, plaques de `sulfur_crust`, filons de `sulfur_geode` |
 | Lumière | `bile_lantern`, champignon-lampion ambré |
-| Liquide | `acid_source` : 2 PV/s, mares de 1 à 3 de profondeur |
+| Liquide | `acid_source` : 2 PV/s, lacs de 12 à 30 nœuds, profonds de 1 à 4, berges de travertin et îlots |
 | Flore | Roseaux creux qui sifflent, nénuphars de soufre qui portent 3 s puis coulent, arbres pétrifiés |
 | Relief | Terrasses de travertin en escalier, chaque vasque débordant dans la suivante |
 

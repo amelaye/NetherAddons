@@ -8,23 +8,31 @@ description: Concevoir, coder ou modifier un biome du mod NetherAddons pour Luan
 Lire `.claude/specs/commun/monde-et-generation.md`, puis la fiche du biome dans `.claude/specs/biomes/`. Vérifier dans `.claude/specs/README.md` que le go est donné avant d'écrire du code ; sinon, travailler la spec.
 
 ## Pourquoi la génération est faite ainsi
-Le mod `nether` creuse ses cavernes dans le thread principal et réécrit la roche et l'air. Tout ce qui est posé avant lui disparaît. Notre `register_on_generated` passe donc après, ce que garantit `depends = nether`. Ne pas utiliser `register_mapgen_script`, qui s'exécute plus tôt.
+Le mod `nether` creuse ses cavernes dans un tableau, le passe à `nether.mapgen.decorate_dungeons`, l'écrit, puis place minerais, décorations et lumière. `src/mapgen.lua` peint à la suite de `decorate_dungeons`, dans ce même tableau. Relire le VoxelManip dans une passe à part doublait le coût. `register_mapgen_script` s'exécuterait trop tôt.
 
 ## Dans la passe
-1. Sortir tôt si le chunk ne contient rien pour nous : c'est le meilleur gain de performance.
-2. Récupérer le VoxelManip par `core.get_mapgen_object("voxelmanip")`, avec un tampon réutilisé.
-3. Remplacer `nether:rack`, `nether:sand`, `nether:glowstone`. Laisser `nether:rack_deep`, `nether:geode`, `nether:lava_source`, `nether:lava_crust` et les briques : ils appartiennent au manteau, aux géodes et aux donjons.
-4. N'écrire que dans `minp..maxp`. Le débord touche des chunks voisins peut-être déjà joués.
-5. Ne pas rappeler `generate_ores` ni `generate_decorations` : cela doublerait ceux de `nether`.
-6. `set_data`, `calc_lighting`, `update_liquids`, `write_to_map`, une fois chacun. Métadonnées ensuite.
+1. Sortir tôt si le chunk ne contient rien pour nous.
+2. Ne remplacer que `nether:rack`. Manteau (`rack_deep`, lave), géodes et briques de donjon ne nous appartiennent pas.
+3. N'écrire que dans `minp..maxp`. Le débord touche des chunks voisins peut-être déjà joués.
+4. Ne rien allouer par nœud ni par colonne : tampons à plat, réutilisés.
+5. Les minerais de `nether` et les arbres de `xnether` cherchent `nether:rack` : ils restent d'eux-mêmes dans le Nether classique.
 
-Le hasard vient toujours de la graine du monde et d'une position, jamais de `math.random` : le résultat ne doit pas dépendre de l'ordre d'exploration.
+Le hasard vient toujours de la graine et d'une position (`dice`, `regions:hash`), jamais de `math.random`.
 
 ## Définir les blocs
 - Terrain naturel : `is_ground_content = true`, sinon les portails refusent de s'y poser.
 - Liquides : prévoir `damage_per_second` et `post_effect_color`, et vérifier les bords de mare pour éviter les coulées.
 - Sable qui tombe : toujours un bloc plein dessous.
 - Une ressource a un usage sans Technic. Technic n'ajoute que des raccourcis.
+
+- Bloc lumineux : `paramtype = "light"`, sinon le mapgen l'ignore et il reste éteint.
+
+## Matières, lacs et textures
+- Une nouvelle matière s'ajoute dans la palette de `src/nodes.lua` (lits, filons, étendues, plaques), sans toucher à `mapgen.lua`.
+- Les lacs (`src/lakes.lua`) sont placés par calcul, jamais en lisant la carte. Fond et digue sont toujours bouchés : garder le test d'étanchéité.
+- Textures : style Minecraft par défaut. 16 × 16, quatre à six teintes proches, paquets de quelques pixels. Ni contour noir, ni relief éclairé, ni détail fin : les deux ont été refusés. Partir d'une recette de `tools/make_textures.py`, puis regarder `.run/textures.png`, qui montre chaque bloc répété 3 × 3.
+
+Après tout changement d'allure, lancer `make apercu` et **regarder** `.run/apercu/planche.png` : les tests ne voient pas qu'une caverne est trop sombre.
 
 ## Un biome est fini quand
 - on le reconnaît sur une capture en niveaux de gris ;

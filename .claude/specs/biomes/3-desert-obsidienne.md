@@ -15,7 +15,7 @@
 | Élément | Contenu |
 |---|---|
 | Ambiance | Noir, violet profond et braise à l'horizon, vue 140 nœuds ; 15 en tempête |
-| Roche, sol | `black_sand` (tombe), `black_sandstone`, `volcanic_glass` |
+| Roche, sol | `black_sand` (tombe), `grey_ash`, `black_sandstone`, `volcanic_glass`, `cooling_basalt` encore rougeoyant, filons de `night_quartz` |
 | Lumière | `ember_vein`, veines orangées dans le verre |
 | Flore | Roses de verre coupantes, buissons de cendre qui roulent |
 | Relief | Dunes de 4 à 14 nœuds, piliers de verre de 10 à 40, arches |

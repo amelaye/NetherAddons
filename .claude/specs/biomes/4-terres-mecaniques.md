@@ -15,7 +15,7 @@
 | Élément | Contenu |
 |---|---|
 | Ambiance | Orange rouille et vert-de-gris, vue 80 nœuds, battement de machine au loin |
-| Roche, sol | `slag_rock`, `rusted_plate`, `cog_gravel` |
+| Roche, sol | `slag_rock`, `cog_gravel`, `oil_gravel`, plaques `rusted_plate` et `verdigris_plate`, `pipe_bundle`, `scrap_block`, plafonds en `iron_grate` |
 | Lumière | `amber_lamp` qui grésille, `furnace_eye` |
 | Flore | Câbles-lianes, champignons de cuivre, mousse d'huile |
 | Relief | Tuyaux géants praticables (5 à 9 de diamètre), roues dentées plantées comme des falaises, machines ensevelies |

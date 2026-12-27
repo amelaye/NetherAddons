@@ -1,7 +1,11 @@
 # Textures, modèles et sons
 
 ## Direction artistique
-- Textures en 16 × 16, comme `default`. Motifs larges alignés sur le monde (32 ou 64) pour la chair, les dunes et les plaques.
+- **Style Minecraft par défaut.** 16 × 16 pixels par bloc, quatre à six teintes proches, des paquets de quelques pixels. Pas de contour, pas de relief éclairé, pas de dégradé, pas de détail fin.
+- Taches réparties uniformément : une grosse zone claire ou sombre dessine un quadrillage quand le bloc se répète.
+- Liquides : teintes très proches, animation lente.
+- La même règle vaut pour les objets, les créatures et les structures à venir.
+- Le terrain est fabriqué par `tools/make_textures.py` (`make textures`).
 - Quatre teintes par biome plus une couleur de lumière, données dans la fiche de chaque biome.
 - **Deux verts à ne pas confondre :** le marais est or et ambre, les Abysses sont noires et vert fluorescent.
 - Halo lumineux (`bloom` de `set_lighting`) dans les Abysses, si le client le permet. Tout doit rester beau sans lui.

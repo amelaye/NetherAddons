@@ -41,17 +41,16 @@ Le Nether classique garde toujours une place, pour préserver ses ressources et 
 Pourquoi pas les biomes du moteur ? Pour utiliser leurs décorations et minerais, il faudrait relancer `generate_ores` et `generate_decorations`, ce qui doublerait ceux du mod `nether`. Notre propre découpage évite cela et résiste aux mods qui effacent puis réenregistrent les biomes.
 
 ## Passe de génération
-Le mod `nether` creuse ses cavernes dans un `register_on_generated` du thread principal et écrase l'air et la roche en place. Notre passe doit donc s'exécuter **après** la sienne, dans le même environnement ; un script de mapgen dans un thread séparé passerait avant et serait effacé.
+Le mod `nether` creuse ses cavernes dans un tableau, le passe en dernier à `nether.mapgen.decorate_dungeons`, l'écrit, puis place minerais et décorations et calcule la lumière. Notre passe se branche juste après `decorate_dungeons`, dans ce même tableau. Un script de mapgen dans un thread séparé passerait trop tôt et serait effacé.
 
 Ordre dans un mapchunk :
 1. Sortie immédiate si le chunk est hors du Nether, ou entièrement classique et sans structure.
-2. Retirer de nos biomes les arbres, herbes et minerais de `xnether`, posés juste avant sur la roche du Nether. Ils restent dans le Nether classique.
-   Repeindre `nether:rack`, `nether:sand` et `nether:glowstone` selon le biome. Ne pas toucher `rack_deep`, `geode`, la lave du manteau ni les briques des donjons.
+2. Repeindre `nether:rack` selon le biome : roche, sol, second matériau, lampes. Ne pas toucher `rack_deep`, `geode`, la lave du manteau ni les briques des donjons.
 3. Modeler le relief : mares, dunes, piliers, côtes, tuyaux.
 4. Poser les ressources, puis la flore.
 5. Poser les structures (voir [structures](structures.md)).
-6. Recalculer la lumière et les liquides, puis écrire **une seule fois**.
-7. Après l'écriture : métadonnées des coffres, autels et nids.
+6. `nether` prend la suite : ses minerais et les arbres de `xnether` ne trouvent leur roche que dans le Nether classique, puis il calcule la lumière et écrit **une seule fois**.
+7. Dans notre `register_on_generated`, après l'écriture : métadonnées des coffres, autels et nids.
 
 On n'écrit que dans `minp..maxp`. Le tampon déborde sur les voisins : y écrire pourrait restaurer des blocs déjà minés ou remplir des coffres déjà vidés.
 
