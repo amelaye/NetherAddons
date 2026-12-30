@@ -14,6 +14,11 @@ local MOODS = {
 		sounds = { { "netheraddons_glass_note", 0.07, 0.4, 0.7 }, { "netheraddons_storm_far", 0.15, 0.9, 1.2 },
 			{ "netheraddons_whirl", 0.08, 0.5, 0.7 } },
 	},
+	mechanical = {
+		every = { 4, 9 },
+		sounds = { { "netheraddons_machine", 0.3, 0.8, 1.05 }, { "netheraddons_clank", 0.1, 0.6, 1.1 },
+			{ "netheraddons_hiss", 0.08, 0.7, 1.0 }, { "netheraddons_tock", 0.12, 0.6, 0.9 } },
+	},
 	sulfur = {
 		every = { 3, 8 },
 		sounds = {

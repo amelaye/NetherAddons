@@ -43,7 +43,7 @@ return function(regions, biomes, structures, bosses)
 	})
 
 	-- Grand site le plus proche, dans les régions voisines ; kind : seulement cette sorte
-	local VISITS = { alambic = "alembic", nef = "nave", palais = "palace" }
+	local VISITS = { alambic = "alembic", nef = "nave", palais = "palace", horloge = "clockzero" }
 	local function nearest_big(pos, kind)
 		local best, best_d
 		local cx, cz = math.floor(pos.x / regions.size), math.floor(pos.z / regions.size)
@@ -60,16 +60,17 @@ return function(regions, biomes, structures, bosses)
 	end
 
 	core.register_chatcommand("na_visite", {
-		params = "[alambic|nef|palais]",
+		params = "[alambic|nef|palais|horloge]",
 		description = S("Téléporte au grand site le plus proche"),
 		privs = { server = true },
 		func = function(name, param)
 			local player, kind = core.get_player_by_name(name), VISITS[param:trim()]
 			if not player then return false, S("Tu dois être en jeu.") end
-			if param:trim() ~= "" and not kind then return false, S("Lieux possibles : alambic, nef, palais.") end
+			if param:trim() ~= "" and not kind then return false, S("Lieux possibles : alambic, nef, palais, horloge.") end
 			local site = nearest_big(player:get_pos(), kind)
 			if not site then return true, S("Aucun grand site à proximité.") end
-			player:set_pos(structures.world(site, 0, 3, 28))
+			-- devant le cadran, la seule façade qui se regarde d'en bas ; les autres se découvrent de l'intérieur
+			player:set_pos(structures.world(site, 0, site.kind == "clockzero" and 1 or 3, site.kind == "clockzero" and 50 or 28))
 			return true, S("@1, en @2.", bosses.defs[site.kind].title, core.pos_to_string(vector.new(site.x, site.y, site.z)))
 		end,
 	})

@@ -16,7 +16,7 @@ sons:            ## refabrique sounds/ (installe numpy et soundfile dans .run/ve
 	@[ -x .run/venv/bin/python ] || { python3 -m venv .run/venv && .run/venv/bin/pip -q install numpy soundfile; }
 	@.run/venv/bin/python -I tools/make_sounds.py
 test:            ## tests simulés ; un seul fichier : luajit tests/run.lua regions
-	@luajit tests/run.lua
+	@ls tests/test_*.lua | sed 's/.*test_//;s/\.lua//' | xargs -P 4 -n 1 luajit tests/run.lua
 itest:           ## vrais serveurs Luanti, mondes jetables ; et un vrai joueur, sans fenêtre
 	@./tests/integration/run.sh
 deps:            ## copie moteur, jeu et mods dans .deps/

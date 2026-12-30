@@ -195,4 +195,65 @@ return function(S)
 			core.sound_play("netheraddons_glass_open", { pos = pos, gain = 0.8, pitch = 1.3, max_hear_distance = 24 }, true)
 			return stack
 		end })
+
+	-- SIFFLET DE ZÉRO (vaincu) : tout s'arrête trois secondes
+	core.register_tool("netheraddons:foreman_whistle", {
+		description = S("Sifflet de Zéro") .. "\n" .. S("Fige les créatures à douze blocs, pendant trois secondes"),
+		inventory_image = "netheraddons_foreman_whistle.png", range = 0,
+		on_use = function(stack, player)
+			if waits(player, "whistle", 60) then return stack end
+			local pos, name = player:get_pos(), player:get_player_name()
+			core.sound_play("netheraddons_whistle", { pos = pos, gain = 1, max_hear_distance = 32 }, true)
+			for _, obj in ipairs(core.get_objects_inside_radius(pos, 12)) do
+				if not obj:is_player() and touches(obj, name) then
+					local entity, p = obj:get_luaentity(), obj:get_pos()
+					entity.pause_timer = 3
+					obj:set_velocity(vector.zero())
+					core.add_particlespawner({ amount = 24, time = 3, glow = 12, minpos = vector.offset(p, -0.6, 0, -0.6),
+						maxpos = vector.offset(p, 0.6, 1.8, 0.6), minexptime = 0.4, maxexptime = 0.8, minsize = 1, maxsize = 2,
+						texture = "netheraddons_spark.png" })
+				end
+			end
+			return stack
+		end })
+
+	-- MONTRE DU DIMANCHE (parti en paix) : un clic retient l'instant, un second y ramène
+	local REMEMBER, FAR = 20, 80
+	local moments = {}
+	core.register_tool("netheraddons:sunday_watch", {
+		description = S("Montre du dimanche") .. "\n"
+			.. S("Un clic retient l'endroit où vous êtes. Un second, dans les vingt secondes, vous y ramène"),
+		inventory_image = "netheraddons_sunday_watch.png", range = 0,
+		on_use = function(stack, player)
+			local name, pos, now = player:get_player_name(), player:get_pos(), core.get_us_time() / 1000000
+			local moment = moments[name]
+			if not moment or now - moment.time > REMEMBER then
+				if waits(player, "watch", 0) then return stack end
+				moments[name] = { pos = pos, time = now }
+				core.sound_play("netheraddons_tock", { pos = pos, gain = 1, pitch = 1.2, max_hear_distance = 10 }, true)
+				core.add_particlespawner({ amount = 160, time = REMEMBER, glow = 14, playername = name,
+					minpos = vector.offset(pos, -0.4, 0, -0.4), maxpos = vector.offset(pos, 0.4, 0.1, 0.4),
+					minvel = { x = 0, y = 0.6, z = 0 }, maxvel = { x = 0, y = 1.6, z = 0 }, minexptime = 0.6, maxexptime = 1.2,
+					minsize = 0.8, maxsize = 1.8, texture = "netheraddons_spark.png" })
+				core.chat_send_player(name, S("La trotteuse s'arrête. Vingt secondes."))
+				return stack
+			end
+			moments[name] = nil
+			if player:get_attach() or vector.distance(pos, moment.pos) > FAR then
+				core.chat_send_player(name, S("Trop loin : l'instant est perdu."))
+				return stack
+			end
+			waits(player, "watch", 60)
+			player:set_pos(moment.pos)
+			player:add_velocity(vector.multiply(player:get_velocity(), -1)) -- on revient à l'arrêt
+			for _, p in ipairs({ pos, moment.pos }) do
+				core.sound_play("netheraddons_winding", { pos = p, gain = 0.8, pitch = 1.8, max_hear_distance = 20 }, true)
+			end
+			return stack
+		end })
+	core.register_on_leaveplayer(function(player) moments[player:get_player_name()] = nil end)
+
+	-- Casquette du contremaître : un chapeau, et rien d'autre
+	core.register_craftitem("netheraddons:foreman_cap", { description = S("Casquette du contremaître"),
+		inventory_image = "netheraddons_foreman_cap.png", stack_max = 1 })
 end

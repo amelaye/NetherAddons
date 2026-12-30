@@ -102,6 +102,10 @@ local views = {
 	dune = function() return relic(1, "obsidian") end, pillars = function() return relic(3, "obsidian") end,
 	pillars2 = function() return relic(4, "obsidian") end, arch = function() return relic(5, "obsidian") end,
 	bolt = function() return relic(6, "obsidian") end,
+	cogwheel = function() return relic(1, "mechanical") end, cogtrain = function() return relic(2, "mechanical") end,
+	spring = function() return relic(3, "mechanical") end, boiler = function() return relic(4, "mechanical") end,
+	crane = function() return relic(5, "mechanical") end, pipe = function() return relic(6, "mechanical") end,
+	scrapheap = function() return relic(7, "mechanical") end,
 	titans5 = function() return relic(2) end, obsidian = function() return cavern("obsidian") end,
 	mechanical = function() return cavern("mechanical") end, entrails = function() return lake("entrails") end,
 	abyss = function() return lake("abyss") end, abyss2 = function() return cavern("abyss") end,
@@ -131,6 +135,15 @@ local TROUPES = {
 		{ "faceless_merchant", 4.8, 0.5, 215, 20 } },
 	desert = { { "glass_scorpion", -3.8, -1.5, 215, 10 }, { "glass_scorpion", -1, -2, 160, 10, "glass_scorpion_ashen" },
 		{ "ash_dervish", 1.8, -0.5, 200, 10 }, { "ash_dervish", 4.4, 0.5, 170, 50 }, { "thunder_worm", 0.2, 6, 180, 50 } },
+	ateliers = { { "riveter", -4.2, -1.5, 215, 10 }, { "riveter", -1.8, 1.5, 40, 100 },
+		{ "number_seven", 0.4, -1.5, 190, 14 },
+		{ "gardener", 2.4, -0.5, 170, 20 }, { "magnetar", 4.4, 0, 200, 10 }, { "magnetar", 5.6, 3, 160, 30, "magnetar_blue" },
+		{ "filings_rat", -0.9, -3.6, 235, 45 }, { "filings_rat", 1.6, -3.8, 130, 48 },
+		{ "number_seven", -2.6, -3, 200, 200 } },
+	zero = { { "foreman", -4.4, 5, 195, 80 }, { "foreman", 0.4, 5, 180, 170 }, { "foreman", 5, 5.5, 165, 280 },
+		{ "number_seven", -1.8, -0.5, 190, 120 } },
+	zero2 = { { "foreman", -4.4, 5, 195, 30 }, { "foreman", 0.4, 5, 180, 208 }, { "foreman", 5, 5.5, 165, 348 },
+		{ "number_seven", -1.8, -0.5, 190, 120 } },
 	boss = { { "lady_vitriol", -3.4, 3.5, 215, 70, "lady_vitriol_green" },
 		{ "lady_vitriol", 3.6, 4, 140, 150, "lady_vitriol_red" },
 		{ "shade_slug", 0, -2.5, 200, 10 } },
@@ -149,7 +162,7 @@ for name, troupe in pairs(TROUPES) do
 				textures = { "netheraddons_" .. (t[6] or t[1]) .. ".png" },
 				x = W / 2 + 0.5 + t[2], y = 21, z = W / 2 + 0.5 + t[3], yaw = math.rad(t[4]), frame = t[5], glow = 6,
 				alpha = t[1] == "gall_wraith" and 0.6 or nil }
-			dark = dark or t[1] == "glassblower" or t[1] == "glass_scorpion"
+			dark = dark or t[1] == "glassblower" or t[1] == "glass_scorpion" or t[1] == "foreman" or t[1] == "riveter"
 		end
 		return (cavern("sulfur")), { entities = entities, zoom = 0.68,
 			camera = { x = W / 2 + 0.5, y = 23.9, z = W / 2 - 7.5, yaw = math.pi / 2, pitch = -0.17 },
@@ -196,9 +209,12 @@ views.osteo = function()
 		end }
 end
 
+local n_lit = { ["netheraddons:bulb_off"] = "netheraddons:bulb_on",
+	["netheraddons:bulb_string_off"] = "netheraddons:bulb_string" }
 -- Petites structures : la plus proche de chaque sorte, dehors puis dedans
 for _, kind in ipairs({ "baths", "caravan", "maw", "alembic", "orchestra", "chalet", "knucklebones", "nave",
-	"palace", "black_lighthouse", "glass_caravan", "fulgurite_garden" }) do
+	"palace", "black_lighthouse", "glass_caravan", "fulgurite_garden", "clockzero",
+	"railless", "greenhouse", "hospital", "carousel" }) do
 	local function find()
 		local best, best_d
 		local home = na.regions:find_nearest(na.structures.kinds[kind].biome, 0, 0, 8)
@@ -213,7 +229,9 @@ for _, kind in ipairs({ "baths", "caravan", "maw", "alembic", "orchestra", "chal
 	for suffix, where in pairs({ [""] = "outside", ["2"] = "inside", nave = "nave", dorm = "dorm", herbs = "herbs",
 		spire = "spire", garden = "garden", combat = "combat",
 		lantern = "lantern", crypt = "crypt", head = "head",
-		court = "court", wave = "wave", banquet = "banquet", below = "below", furnace = "furnace", under = "under" }) do
+		court = "court", wave = "wave", banquet = "banquet", below = "below", furnace = "furnace", under = "under",
+		dial = "dial", back = "back", sky = "sky", noon = "noon", quay = "quay", archives = "archives", clocks = "clocks",
+		office = "office", foundry = "foundry", ring = "ring", ride = "ride", lit = "lit" }) do
 		views[kind .. suffix] = function()
 			local s = find()
 			if not s then return nil end
@@ -222,6 +240,21 @@ for _, kind in ipairs({ "baths", "caravan", "maw", "alembic", "orchestra", "chal
 			if kind == "black_lighthouse" and where == "outside" then head.prepare = function()
 				for _, c in ipairs(na.structures.plan(s).cells) do
 					if c.what == "fire" then core.set_node(c, { name = "netheraddons:beacon_lit" }) end
+				end
+			end end
+			-- midi : le ciel allumé, comme après les douze coups
+			if kind == "clockzero" and where == "noon" then head.prepare = function()
+				for _, c in ipairs(na.structures.plan(s).cells) do
+					if c.what == "star" then core.set_node(c, { name = "netheraddons:star_lit" })
+					elseif c.what == "sun" then core.set_node(c, { name = "netheraddons:sun_noon" }) end
+				end
+			end end
+			-- la fête au septième tour
+			if kind == "carousel" and where ~= "inside" then head.prepare = function()
+				for _, c in ipairs(na.structures.plan(s).cells) do
+					if c.what and c.what:find("^bulb") then
+						core.set_node(c, { name = n_lit[c[6]] or c[6], param2 = c[5] })
+					end
 				end
 			end end
 			return vector.new(s.x, s.y, s.z), head

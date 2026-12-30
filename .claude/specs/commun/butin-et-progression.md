@@ -36,7 +36,8 @@ Un objet garanti par joueur à la première victoire sur chaque boss, puis 1 cha
 | L'Inachevé, vaincu | **Poing inachevé** | Coup chargé qui repousse tout à 5 nœuds |
 | L'Inachevé, apaisé | **Main tendue** | Fait surgir 8 s un pont d'os de 12 nœuds |
 | Le Souffleur | **Canne du verrier** | Crée un double de verre qui attire les ennemis 6 s |
-| Contremaître Zéro | **Sifflet de Zéro** | Fige les créatures proches 3 s, recharge 60 s |
+| Contremaître Zéro, vaincu | **Sifflet de Zéro** | Fige les créatures à 12 nœuds 3 s, recharge 60 s |
+| Contremaître Zéro, parti en paix | **Montre du dimanche** | Un clic retient l'endroit, un second dans les 20 s y ramène ; recharge 60 s |
 | Criticalis | **Pistolet laser** | Arme à distance rechargeable, détails dans [Technic](passerelle-technic.md) |
 | Le Cœur-Roi | **Bourgeon de cœur** | Bloc à poser : régénération douce à 8 nœuds, pulse la nuit |
 

@@ -84,13 +84,13 @@ core.after(0, function()
 		jobs = reversed
 	end
 
-	-- Une lettre par bloc du mod, la même dans tous les mondes
+	-- Un octet par bloc du mod, le même dans tous les mondes. Au-delà de 223 blocs, quelques-uns partagent le leur.
 	local sorted, letters = {}, {}
 	for name in pairs(core.registered_nodes) do
 		if name:sub(1, 13) == "netheraddons:" then sorted[#sorted + 1] = name end
 	end
 	table.sort(sorted)
-	for i, name in ipairs(sorted) do letters[name] = string.char(32 + i) end
+	for i, name in ipairs(sorted) do letters[name] = string.char(33 + (i - 1) % 223) end
 	local function letter(name) return letters[name] end
 
 	local function inspect(job)
@@ -229,8 +229,24 @@ core.after(0, function()
 				end
 			end
 		end end
+		-- les Terres mécaniques : une pièce du relief, trois petits lieux, le manège. L'Horloge a sa partie de joueur
+		local works = regions:find_nearest("mechanical", 0, 0, 8)
+		local wlow, whigh = regions:stage_bounds(works.stage)
+		local cog = na.relics.list(vector.new(works.x - 150, wlow, works.z - 150), vector.new(works.x + 150, whigh,
+			works.z + 150))[1]
+		if cog then place_jobs[#place_jobs + 1] = { name = "works", minp = cog.minp, maxp = cog.maxp } end
+		local found_works = { clockzero = true }
+		for i = -5, 5 do for j = -5, 5 do
+			local near = regions:cell(works.stage, works.cx + i, works.cz + j)
+			for _, s in ipairs(near.biome == "mechanical" and na.structures.sites(near) or {}) do
+				if not found_works[s.kind] then
+					found_works[s.kind] = true
+					place_jobs[#place_jobs + 1] = { name = s.kind, minp = s.minp, maxp = s.maxp }
+				end
+			end
+		end end
 		table.sort(place_jobs, function(a, b) return (a.name < b.name) == (order > 0) end)
-		check(#place_jobs == 14, "terrasses, ossement, relief de verre, neuf petits lieux et deux grands sites trouvés : "
+		check(#place_jobs == 19, "terrasses, trois reliefs, douze petits lieux, deux grands sites, une merveille : "
 			.. #place_jobs)
 	end
 	local function next_place(done)

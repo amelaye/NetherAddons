@@ -349,7 +349,8 @@ return function(S, storage, structures, players, config)
 		slow = 0
 		for _, player in ipairs(core.get_connected_players()) do
 			local pos = player:get_pos()
-			local site = pos.y < nether.DEPTH_CEILING and pos.y > nether.DEPTH_FLOOR and M.site_at(pos)
+			local site = pos.y < nether.DEPTH_CEILING and pos.y > nether.DEPTH_FLOOR and structures.is_ready(pos)
+				and M.site_at(pos)
 			if site then
 				if M.state(site).dirty and not M.fights[site.key] then M.clean(site) else show_sleeper(site) end
 			end

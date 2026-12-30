@@ -19,6 +19,7 @@ netheraddons/
   src/biomes/<biome>/    ce qui est propre à un biome : décors, dangers, objets
   src/players.lua        une seule boucle par joueur, à laquelle les autres s'inscrivent
   src/structures/        placement, plans (en Lua), coffres, mécanismes ; un fichier par petit lieu
+  src/structures/upkeep.lua  entretien des lieux qui bougent (aiguilles, wagon, jardinier, manège)
   src/mobs/              une créature par fichier, bosses/, moteur de boss
   src/ambiance.lua       bruits des biomes, option de confort
   src/radiation.lua      dose, compteur Geiger, décontamination
@@ -71,7 +72,7 @@ La recherche peut être coûteuse : au plus 1 500 échantillons grossiers, affin
 - **Renaissance** : jamais avec un joueur à moins de 64 nœuds ; ce qu'un joueur a bâti dans l'arène est épargné.
 
 ## Mécanismes de site
-- **Horloge Zéro :** minuteur de nœud sur l'autel ; il échange au plus 40 portes et vérifie qu'elles sont libres.
+- **Horloge Zéro :** `tend`, une fois par seconde près d'un joueur, compare les huit portes à l'heure voulue ; une porte occupée attend. Rien à reprendre après un arrêt.
 - **Castel-Cœur :** le battement est surtout sonore et visuel par joueur. Seules les valves changent d'état, et seulement avec un joueur à moins de 32 nœuds.
 - **Respiration de la Nef :** événement unique, étalé sur plusieurs pas serveur.
 
@@ -94,4 +95,4 @@ ABM : à éviter. Préférer les minuteurs de nœud ; sinon, borner `min_y` et `
 En place : poids de chaque biome par étage, taille des régions, délai de renaissance, multiplicateur de PV des boss. À venir : présence des grands sites, tempêtes, réponse immunitaire, vitesse de la dose, usure du Rouillard.
 
 ## Commandes admin
-`/na_ou`, `/na_cherche <biome>`, `/na_visite [alambic|nef|palais]` (aller au grand site le plus proche), `/na_tempete` (phase suivante de la tempête du désert), `/na_boss <etat|reset|renaissance>`. Privilège `server`.
+`/na_ou`, `/na_cherche <biome>`, `/na_visite [alambic|nef|palais|horloge]` (aller au grand site le plus proche), `/na_tempete` (phase suivante de la tempête du désert), `/na_boss <etat|reset|renaissance>`. Privilège `server`.

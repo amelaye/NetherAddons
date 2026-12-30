@@ -13,7 +13,7 @@ WORK="$ROOT/tests/_tmp/itest"; M="$ROOT/.deps/mods"
 [ -d "$WORK" ] && rm -r "$WORK"
 echo "moteur : $("$BIN" --version 2>/dev/null | head -1)"
 fails=0
-PARTS="marais creatures lieux"; BOSS="alambic combat victoire quatre titans tombes nef colosse apaise desert palais verrier"; [ "${NA_SANS_JOUEUR:-0}" = 1 ] && PARTS= && BOSS=
+PARTS="marais creatures lieux"; BOSS="alambic combat victoire quatre titans tombes nef colosse apaise desert palais verrier horloge zero dimanche mecanique ateliers manege"; [ "${NA_SANS_JOUEUR:-0}" = 1 ] && PARTS= && BOSS=
 
 scenario() { # <nom> <technic true|false> <port> <ordre 1|-1> <mods...>
 	name=$1; tech=$2; port=$3; order=$4; shift 4
@@ -64,7 +64,7 @@ else
 	scenario avec_technic true 30992 -1 "$M"/* &
 	wait
 	# le combat ensuite, deux par deux : plus de serveurs à la fois fausseraient les délais
-	for pair in "alambic combat" "victoire quatre" "titans tombes" "nef colosse" "apaise desert" "palais verrier"; do
+	for pair in "alambic combat" "victoire quatre" "titans tombes" "nef colosse" "apaise desert" "palais verrier" "horloge zero" "dimanche mecanique" "ateliers manege"; do
 		[ -n "$BOSS" ] || break
 		for part in $pair; do sh "$ROOT/tests/integration/joueur.sh" "$part" $port & port=$((port + 1)); done
 		wait

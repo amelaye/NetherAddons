@@ -278,7 +278,127 @@ def whirl(s):
     return s.noise(d, 350, 2200) * (0.45 + 0.55 * np.sin(2 * np.pi * 4.5 * t) ** 2) * s.env(d, 0.2, 0.5), 0.5
 
 
-SOUNDS = [glass_note, glass_open, blower, storm, storm_far, quake, whirl, geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal, lady,
+def machine(s):
+    """La grande machine, au loin : un battement lourd à quatre temps, un souffle qui le suit."""
+    d = 5
+    t = s.t(d)
+    out = 0.25 * s.noise(d, 40, 240) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.8 * t))
+    for k in range(6):
+        at = 0.3 + k * 0.75
+        hit = np.where(t > at, t - at, 0)
+        out = out + np.where(t > at, (1 if k % 2 == 0 else 0.55) * np.sin(2 * np.pi * (58 if k % 2 == 0 else 74) * hit) * np.exp(-hit * 7), 0)
+    return (out + 0.12 * s.noise(d, 700, 2200) * np.maximum(0, np.sin(2 * np.pi * t / 1.5)) ** 6) * s.env(d, 0.8, 1.4), 0.75
+
+
+def clank(s):
+    d = 0.8
+    t = s.t(d)
+    ring = sum(a * s.tone(d, f) * np.exp(-t * k) for f, a, k in ((412, 1, 9), (1093, 0.7, 13), (1741, 0.5, 18), (2688, 0.3, 26)))
+    return ring + 0.6 * s.noise(d, 600, 5000) * np.exp(-t * 70), 0.65
+
+
+def tock(s):
+    """Un seul battement ; la hauteur alterne tic et tac."""
+    d = 0.32
+    t = s.t(d)
+    return s.noise(d, 900, 4200) * np.exp(-t * 95) + 0.8 * s.tone(d, 640) * np.exp(-t * 38) + 0.6 * s.tone(d, 188) * np.exp(-t * 22), 0.6
+
+
+def winding(s):
+    """Un ressort que l'on remonte : des cliquets de plus en plus serrés, et le métal qui se tend."""
+    d = 1.9
+    t = s.t(d)
+    out = np.zeros(len(t))
+    at, gap = 0.02, 0.16
+    while at < 1.65:
+        hit = np.where(t > at, t - at, 1)
+        out += np.where(t > at, np.exp(-hit * 90) * np.sin(2 * np.pi * (900 + 260 * at) * hit), 0)
+        at, gap = at + gap, max(0.05, gap * 0.9)
+    return out + 0.3 * s.noise(d, 900, 3800) * np.abs(out) + 0.22 * s.tone(d, 120 + 160 * t / d, (1, 0.6, 0.4)) * s.env(d, 0.4, 0.3), 0.65
+
+
+def gate_open(s):
+    """Une porte de service qui file dans le mur : rail, puis butée."""
+    d = 1.1
+    t = s.t(d)
+    slide = s.noise(d, 260, 1700) * np.where(t < 0.75, np.minimum(1, t / 0.08), 0) * (0.7 + 0.3 * np.sin(2 * np.pi * 34 * t))
+    hit = np.where(t > 0.75, np.exp(-(t - 0.75) * 16) * (np.sin(2 * np.pi * 92 * (t - 0.75)) + 0.5 * np.sin(2 * np.pi * 610 * (t - 0.75))), 0)
+    return 0.6 * slide + hit, 0.65
+
+
+def gate_shut(s):
+    d = 1
+    t = s.t(d)
+    hit = np.where(t > 0.5, np.exp(-(t - 0.5) * 11) * (1.2 * np.sin(2 * np.pi * 66 * (t - 0.5)) + 0.6 * np.sin(2 * np.pi * 430 * (t - 0.5))), 0)
+    return 0.5 * s.noise(d, 200, 1300) * np.where(t < 0.5, t / 0.5, 0) + hit, 0.7
+
+
+def drawer(s):
+    d = 0.5
+    t = s.t(d)
+    return s.noise(d, 400, 2600) * np.where(t < 0.28, np.minimum(1, t / 0.05), np.exp(-(t - 0.28) * 40)) + np.where(t > 0.28, np.sin(2 * np.pi * 210 * (t - 0.28)) * np.exp(-(t - 0.28) * 30), 0), 0.5
+
+
+def punch(s):
+    """La pointeuse : une dent qui perce le carton, une petite sonnerie."""
+    d = 0.7
+    t = s.t(d)
+    return 1.1 * s.noise(d, 300, 3600) * np.exp(-t * 60) + s.tone(d, 130) * np.exp(-t * 30) + 0.3 * np.where(t > 0.09, s.tone(d, 2350) * np.exp(-(t - 0.09) * 9), 0), 0.7
+
+
+def scrap(s):
+    """Un automate qui tombe en morceaux."""
+    d = 1.6
+    return s.scatter(d, lambda: (lambda f: s.tone(0.18, f, (1, 0.5)) * np.exp(-s.t(0.18) * 28))(s.r.uniform(300, 2100)) * s.r.uniform(0.3, 1), 26, 0.6) \
+        + 0.5 * s.noise(d, 200, 2400) * np.exp(-s.t(d) * 5), 0.65
+
+
+def magnet(s):
+    d = 0.9
+    t = s.t(d)
+    return s.tone(d, 64 + 40 * np.sin(np.pi * t / d), (1, 0.7, 0.5, 0.3)) * (0.6 + 0.4 * np.sin(2 * np.pi * 50 * t)) * s.env(d, 0.08, 0.5), 0.6
+
+
+def whistle(s):
+    """Le sifflet du contremaître : deux notes, la bille qui roule."""
+    d = 1.15
+    t = s.t(d)
+    f = np.where(t < 0.28, 2150, 2480) * (1 + 0.035 * np.sign(np.sin(2 * np.pi * 34 * t)))
+    gate = np.where((t > 0.25) & (t < 0.3), 0.15, 1)
+    return (s.tone(d, f, (1, 0.3)) + 0.35 * s.noise(d, 1800, 6500)) * gate * s.env(d, 0.02, 0.2), 0.55
+
+
+def foreman(s):
+    """Sa voix : un haut-parleur au bout d'un long tuyau."""
+    d = 1.8
+    t = s.t(d)
+    f = 104 + 22 * np.sign(np.sin(2 * np.pi * 3.2 * t)) + 8 * np.sin(2 * np.pi * 1.1 * t)
+    syll = 0.35 + 0.65 * np.maximum(0, np.sin(2 * np.pi * 4.4 * t + np.sin(7 * t))) ** 0.7
+    voice = np.clip(1.6 * s.tone(d, f, (1, 0.9, 0.8, 0.6, 0.5, 0.35, 0.3)) / 3, -0.6, 0.6)
+    return (voice + 0.12 * s.noise(d, 500, 2600)) * syll * s.env(d, 0.04, 0.3), 0.7
+
+
+def press(s):
+    """Une presse : la chute, le choc, le métal qui sonne."""
+    d = 1.3
+    t = s.t(d)
+    return 1.4 * np.sin(2 * np.pi * (48 + 40 * np.exp(-t * 18)) * t) * np.exp(-t * 7) + 0.8 * s.noise(d, 120, 2600) * np.exp(-t * 22) \
+        + 0.3 * s.tone(d, 733, (1, 0.6)) * np.exp(-t * 6), 0.85
+
+
+def barrel_organ(s):
+    """Trois notes d'orgue de barbarie, toujours les mêmes ; la hauteur joue la suite de l'air."""
+    d = 1.5
+    t = s.t(d)
+    out = np.zeros(len(t))
+    for k, f in enumerate((523, 659, 784)):
+        at = k * 0.36
+        on = np.where((t > at) & (t < at + 0.52), np.minimum(1, (t - at) / 0.02) * np.minimum(1, np.maximum(0, at + 0.52 - t) / 0.12), 0)
+        out += on * (s.tone(d, f * (1 + 0.004 * np.sin(2 * np.pi * 6 * t)), (1, 0.5, 0.35, 0.2, 0.12)) + 0.4 * s.tone(d, f / 2, (1, 0.4)))
+    return out + 0.06 * s.noise(d, 700, 3000) * (np.abs(out) > 0.05), 0.6
+
+
+SOUNDS = [machine, clank, tock, winding, gate_open, gate_shut, drawer, punch, scrap, magnet, whistle, foreman, press, barrel_organ, glass_note, glass_open, blower, storm, storm_far, quake, whirl, geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal, lady,
           bone_clack, bone_wind, bone_note, great_bell, small_bell, growl, chitter, shovel, titan]
 
 

@@ -68,12 +68,14 @@ local meshes = {}
 for _, e in ipairs(head.entities or {}) do
 	local m = b3d.load(arg[3] .. "/" .. e.mesh, e.frame or 1)
 	local c, s, scale = math.cos(e.yaw), math.sin(e.yaw), (e.scale or 1) / 10
+	local cr, sr = math.cos(e.roll or 0), math.sin(e.roll or 0)
 	local tris, r2 = {}, 0
 	for _, t in ipairs(m) do
 		local q = { tex = find_tex(e.textures[t.brush] or e.textures[1]), light = e.light }
 		for i = 1, 3 do
 			local v = t[i]
 			local x, y, z = v[1] * scale, v[2] * scale, v[3] * scale
+			x, y = x * cr + y * sr, y * cr - x * sr -- roulis : +y va vers +x, comme set_rotation dans le moteur
 			q[i] = { x * c - z * s + e.x, y + e.y, x * s + z * c + e.z, v[4], v[5] }
 			r2 = max(r2, x * x + y * y + z * z)
 		end
@@ -124,7 +126,8 @@ local function fog_at(t) return fog and max(0, min(1, (t / fog[4] - fog[5]) / (1
 local function bright(l) return (l / 15) ^ 1.15 * 0.97 + 0.05 end
 
 -- Suit un rayon : couleur, distance. Les blocs translucides s'accumulent en chemin.
-local function trace(ox, oy, oz, dx, dy, dz)
+-- stop : distance d'une entité opaque ; rien de ce qui est derrière ne compte
+local function trace(ox, oy, oz, dx, dy, dz, stop)
 	local x, y, z = floor(ox), floor(oy), floor(oz)
 	local sx, sy, sz = dx < 0 and -1 or 1, dy < 0 and -1 or 1, dz < 0 and -1 or 1
 	local ax, ay, az = abs(1 / dx), abs(1 / dy), abs(1 / dz)
@@ -137,6 +140,7 @@ local function trace(ox, oy, oz, dx, dy, dz)
 		if tx < ty and tx < tz then t, face, sign, x, tx = tx, 1, -sx, x + sx, tx + ax
 		elseif ty < tz then t, face, sign, y, ty = ty, 2, -sy, y + sy, ty + ay
 		else t, face, sign, z, tz = tz, 3, -sz, z + sz, tz + az end
+		if stop and t > stop then return nil, t, nil, nil, vr, vg, vb, clear end
 		local node, l = at(x, y, z)
 		if not node then return nil, t, nil, nil, vr, vg, vb, clear end
 		if node.kind == "cube" then
@@ -186,6 +190,7 @@ local function trace(ox, oy, oz, dx, dy, dz)
 					end
 				end
 			end
+			if best and stop and best > stop then return nil, best, nil, nil, vr, vg, vb, clear end
 			if best then
 				local k = max(bright(l), node.glow and bright(node.glow) or 0)
 				return node, best, br * k, { bg * k, bb * k }, vr, vg, vb, clear
@@ -275,15 +280,14 @@ local function shade(px, py)
 	local dx, dy, dz = ca + sa * u + 1e-7, v + 1e-7, sa - ca * u + 1e-7
 	local len = sqrt(dx * dx + dy * dy + dz * dz)
 	dx, dy, dz = dx / len, dy / len, dz / len
-	local node, t, r, gb, vr, vg, vb, clear = trace(cx, cy, cz, dx, dy, dz)
+	local et, er, eg, eb, ek, ea
+	if #meshes > 0 then et, er, eg, eb, ek, ea = hit_mesh(cx, cy, cz, dx, dy, dz, 200) end
+	local node, t, r, gb, vr, vg, vb, clear = trace(cx, cy, cz, dx, dy, dz, ea == 1 and et or nil)
 	local g, b
 	if node then g, b = gb[1], gb[2] elseif fog then r, g, b = fog[1], fog[2], fog[3] else r, g, b = 0, 0, 0 end
-	if #meshes > 0 then
-		local mt, mr, mg, mb, k, alpha = hit_mesh(cx, cy, cz, dx, dy, dz, node and t or 200)
-		if mt then
-			t, node = mt, true
-			r, g, b = r + (mr * k - r) * alpha, g + (mg * k - g) * alpha, b + (mb * k - b) * alpha
-		end
+	if et and (not node or et < t) then
+		t, node = et, true
+		r, g, b = r + (er * ek - r) * ea, g + (eg * ek - g) * ea, b + (eb * ek - b) * ea
 	end
 	if fog and node then
 		local k = fog_at(t)

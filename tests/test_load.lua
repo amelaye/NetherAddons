@@ -27,8 +27,14 @@ T.describe("blocs", function()
 		"violet_glass", "ember_glass", "dark_window", "glass_chain", "rosette", "soft_vault", "furnace_door", "glass_chair",
 		"glass_table", "candelabrum", "goblet", "glass_statue", "glass_harp", "lectern", "glass_globe", "glass_rose_bed",
 		"_brazier", "turning_mirror", "lustre", "blowpipe_stand", "molten_glass", "beacon_", "storm_glass", "glass_beast",
-		"vitrified_plank" }
+		"vitrified_plank", "brass_", "iron_frame", "copper_scales", "night_enamel", "star_", "clock_floor", "hour_plate",
+		"blue_plate", "red_plate", "spring_steel", "punch_", "old_wood", "desk", "molten_brass", "furnace_eye", "garden_soil",
+		"bulb_", "fair_", "opal_", "tube_glass", "catwalk", "iron_track", "work_", "cold_cup", "coat_hook", "cog_wheel",
+		"chain_link", "flower_pot", "signed_order", "card_drawer", "locker", "service_door", "iris_leaf", "sun_core",
+		"sun_noon", "cradle", "mainspring", "wake_clock", "rail_bogie", "timetable", "iron_flower", "last_flower",
+		"repair_bench", "ticket_booth", "toy_mount" }
 	local function is_built(name)
+		if name:find("copper_mushroom") then return false end -- une plante, pas une tôle
 		for _, part in ipairs(BUILT) do if name:find(part) then return true end end
 		return false
 	end
@@ -75,6 +81,7 @@ T.describe("créatures", function()
 		for name, def in pairs(env.mobs) do
 			count = count + 1
 			local boss = name:find("lady_vitriol") ~= nil or name:find("unfinished") ~= nil or name:find("glassblower") ~= nil
+				or name:find("foreman") ~= nil
 			T.ok(has("/models/" .. def.mesh), def.mesh)
 			T.ok(has("/textures/" .. def.textures[1][1]), def.textures[1][1])
 			for key, sound in pairs(def.sounds) do
@@ -90,7 +97,7 @@ T.describe("créatures", function()
 				T.eq(spawn.max_height, -5000)
 			end
 		end
-		T.eq(count, 15)
+		T.eq(count, 20)
 	end)
 	T.it("chaque son joué par le code existe", function()
 		local p = io.popen([[grep -rhoE 'sound_play."netheraddons_[a-z_]+"' "]] .. T.root .. [[/src"]])

@@ -13,6 +13,7 @@ read_globals = {
 	table = { fields = { "copy", "indexof" } },
 	-- mods tiers (lecture seule)
 	"mobs", "technic", "default", "stairs", "armor", "fire",
+	player_api = { other_fields = true, fields = { player_attached = { other_fields = true, read_only = false } } },
 	nether = { other_fields = true, fields = {
 		find_nether_ground_y = { read_only = false },
 		-- branchements voulus, expliqués dans src/mapgen.lua

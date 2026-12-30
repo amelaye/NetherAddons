@@ -41,7 +41,7 @@ class Model:
         self.atlas = atlas
         self.name, self.bones, self.order, self.anims, self.length = name, {}, [], [], 1
         self.skin = {m: self.material(name + m, make) for m, make in materials.items()}
-        self.faces, self.marks = [], {}
+        self.faces, self.marks, self.drawn = [], {}, set()
 
     @staticmethod
     def material(name, make):
@@ -96,7 +96,8 @@ class Model:
             tile = self.skin[(swap or {}).get(material, material)]
             for v in range(h):
                 for u in range(w):
-                    p = tile[(v + n * 5) % 16][(u + n * 3) % 16]
+                    # une matière dessinée (« drawn ») est centrée sur sa face ; les autres glissent, pour varier
+                    p = tile[(v - (h - 16) // 2) % 16][(u - (w - 16) // 2) % 16] if material in self.drawn else tile[(v + n * 5) % 16][(u + n * 3) % 16]
                     rows[y + v][x + u] = p if len(p) == 4 else p + (255,)
             for sx, sy, sw, sh, color in self.marks.get((b, i, f), ()):
                 for v in range(sy, min(h, sy + sh)):
@@ -829,6 +830,336 @@ def faceless_merchant():
     return m, {"faceless_merchant": None}
 
 
+# Terres mécaniques -------------------------------------------------------------------------------------------------
+IRON = ("1E1A18", "2A2622", "38332E", "4A443E")
+BRASS = ("9A7236", "B8863A", "CFA252", "EBCB82")
+COPPER = ("3C7464", "4A8674", "5E9C88", "86C0AE")
+AMBER = ("F0A030", "FFB84A", "FFD078", "FFEEC0")
+
+
+def riveter():
+    """Riveteur : une tourelle à trois pattes. Six tirs, puis le dos s'ouvre et la vapeur sort."""
+    m = Model("riveter", {"iron": stain(*IRON), "brass": stain(*BRASS), "copper": stain(*COPPER), "eye": stain(*AMBER),
+                          "hot": lambda n: mt.glowing(n, ["D8621C", "F0842C", "FF9A40", "FFB85C", "FFD890", "FFF6DC"], 0.7, 4)})
+    m.bone("body", (0, 14, 0)).box("body", -7, 13, -8, 14, 11, 14, "copper").box("body", -8, 12, -9, 16, 2, 16, "brass")
+    m.box("body", -8, 23, -9, 16, 2, 16, "brass").box("body", -3, 25, -4, 6, 4, 6, "iron").box("body", -4, 28, -5, 8, 1.5, 8, "brass")
+    m.box("body", -5, 14.5, -9, 10, 8, 1.5, "hot")
+    m.bone("head", (0, 18, 6), "body").box("head", -5, 14, 5, 10, 8, 4, "iron").box("head", 2, 19.5, 8.6, 3, 3, 1.2, "eye")
+    m.bone("drum", (0, 17, 9), "head").box("drum", -3, 14, 9, 6, 6, 4, "brass")
+    for x, y in ((-2.2, 14.8), (0.6, 14.8), (-2.2, 17.4), (0.6, 17.4)):
+        m.box("drum", x, y, 12, 1.7, 1.7, 7, "iron")
+    for side, x in (("l", -5), ("r", 0)):
+        m.bone("hatch_" + side, (x * 2 + (5 if side == "l" else 5), 18, -9.5), "body").box("hatch_" + side, x, 14, -10.5, 5, 9, 1, "copper")
+    for i, (x, z) in enumerate(((0, 9), (-8, -6), (8, -6))):
+        k = math.hypot(x, z)
+        m.bone("leg%d" % i, (x * 0.5, 13, z * 0.5)).box("leg%d" % i, x * 0.75 - 1.5, 6, z * 0.75 - 1.5, 3, 8, 3, "brass")
+        m.box("leg%d" % i, x * 12 / k - 1.5, 0, z * 12 / k - 1.5, 3, 8, 3, "iron").box("leg%d" % i, x * 12 / k - 2.5, 0, z * 12 / k - 2.5, 5, 1.5, 5, "brass")
+
+    def stand(t):
+        return {"body": (0, 0.4 * wave(t), 0), "head": (0, 0, 0, 3 * wave(t), 14 * wave(t, 0.2), 0)}
+
+    def walk(t):
+        p = {"body": (0, 0.8 * abs(wave(t)), 0, 0, 0, 4 * wave(t)), "head": (0, 0, 0, 0, 0, 0)}
+        for i in range(3):
+            p["leg%d" % i] = (0, 2.4 * max(0, wave(t, i / 3)), 2 * wave(t, i / 3 + 0.25), 12 * wave(t, i / 3 + 0.25), 0, 0)
+        return p
+
+    def fire(t):
+        k = max(0, 1 - t * 2.5)
+        return {"body": (0, 0, -1.2 * k, -4 * k, 0, 0), "drum": (0, 0, -2 * k, 0, 0, 90 * min(1, t * 2))}
+
+    def vent(t):
+        k = min(1, t / 0.15) if t < 0.85 else (1 - t) / 0.15
+        shake = 0.4 * wave(t, 0, 16) * k
+        return {"body": (shake, -3 * k, 0, 12 * k, 0, 0), "head": (0, 0, 0, 22 * k, 0, 0), "hatch_l": (0, 0, 0, 0, 115 * k, 0),
+                "hatch_r": (0, 0, 0, 0, -115 * k, 0)}
+    m.anim(40, stand), m.anim(24, walk), m.anim(10, fire), m.anim(60, vent)
+    return m, {"riveter": None}
+
+
+def filings_rat():
+    """Rouillard : un rat fait de limaille, hérissé, qui suit le métal."""
+    m = Model("filings_rat", {"dust": lambda n: mt.pebbles(n, ["2A2624", "3E3834", "544C46", "6E645C"]), "rust": stain("6A3A22", "82492A", "9A5B34", "B87848"),
+                              "eye": stain(*AMBER)})
+    m.bone("body", (0, 3, 0)).box("body", -3, 1, -5, 6, 5, 9, "dust").box("body", -2, 6, -4, 1, 2, 1, "rust").box("body", 1, 6, -2, 1, 2.5, 1, "rust")
+    m.box("body", -1, 6, 1, 1, 2, 1, "dust").box("body", 2.5, 4, -3, 2, 1, 1, "rust").box("body", -4.5, 4, 0, 2, 1, 1, "rust").box("body", 0, 6, -5, 1, 1.5, 1, "dust")
+    m.bone("head", (0, 4, 4), "body").box("head", -2, 2, 4, 4, 4, 4, "dust").box("head", -1, 2, 8, 2, 2, 2, "rust")
+    m.box("head", -3, 5.5, 4.5, 2, 2, 1, "rust").box("head", 1, 5.5, 4.5, 2, 2, 1, "rust")
+    m.box("head", -2.1, 4, 7.3, 1, 1, 1, "eye").box("head", 1.1, 4, 7.3, 1, 1, 1, "eye")
+    m.bone("tail", (0, 3, -5), "body").box("tail", -0.5, 2.5, -13, 1, 1, 8, "rust")
+    for i, (x, z) in enumerate(((-3, 3), (2, 3), (-3, -4), (2, -4))):
+        m.bone("leg%d" % i, (x + 0.5, 2, z + 0.5)).box("leg%d" % i, x, 0, z, 1, 2, 1, "rust")
+
+    def run(t, a):
+        p = {"body": (0, 0.6 * abs(wave(t)) * a / 40, 0, 4 * wave(t, 0.25) * a / 40, 0, 0), "tail": (0, 0, 0, -14, 22 * wave(t, 0.3), 0),
+             "head": (0, 0, 0, -6 * wave(t), 0, 0)}
+        for i in range(4):
+            p["leg%d" % i] = (0, 0, 0, a * wave(t, 0.5 if i in (0, 3) else 0), 0, 0)
+        return p
+    m.anim(40, lambda t: run(t, 3)), m.anim(12, lambda t: run(t, 45))
+    return m, {"filings_rat": None}
+
+
+def automaton(name, gardener):
+    """Numéro 7, l'ouvrier en boucle ; et le jardinier, qui arrose depuis mille ans."""
+    m = Model(name, {"iron": stain(*IRON), "brass": stain(*BRASS), "copper": stain(*COPPER), "eye": stain(*AMBER), "steel": stain("5C6468", "747E82", "8E999C", "B8C4C4"),
+                     "straw": lambda n: mt.canvas(n, ["C8A85C", "D8BA70", "B8964A", "E6CC88"]), "cloth": stain("2C4A7A", "375A90", "446AA4", "5E84BC")})
+    m.bone("body", (0, 12, 0)).box("body", -5, 12, -3.5, 10, 12, 7, "copper").box("body", -5.5, 22, -4, 11, 3, 8, "brass").box("body", -4, 10, -3, 8, 3, 6, "iron")
+    if gardener:
+        m.box("body", -4, 11, 3.2, 8, 11, 1, "cloth")
+    else:
+        m.box("body", -4, 14, 3.1, 8, 8, 1, "brass")
+        m.mark("body", 3, "front", (1, 1, 6, 1, "2A2320"), (5, 2, 2, 1, "2A2320"), (4, 3, 2, 1, "2A2320"), (3, 4, 2, 2, "2A2320"), (2, 6, 2, 1, "2A2320"))
+    m.box("body", -2, 14, -5.5, 4, 7, 2.5, "iron").box("body", -1, 20, -6, 2, 7, 2, "brass")
+    m.bone("head", (0, 25, 0), "body").box("head", -1.5, 24, -1.5, 3, 2, 3, "iron").box("head", -4, 26, -4, 8, 7, 8, "copper").box("head", -4.5, 25.5, -4.5, 9, 1.5, 9, "brass")
+    m.box("head", -2, 28, 3.4, 4, 4, 1.5, "eye")
+    if gardener:
+        m.box("head", -7, 32.5, -7, 14, 1.2, 14, "straw").box("head", -4, 33.5, -4, 8, 3, 8, "straw")
+    else:
+        m.box("head", -1, 33, -1, 2, 3, 2, "brass").box("head", -1.5, 35.5, -1.5, 3, 2, 3, "eye")
+    for side, k in (("l", -1), ("r", 1)):
+        m.bone("arm_" + side, (k * 6.5, 23, 0), "body").box("arm_" + side, k * 6.5 - 1.5, 15, -1.5, 3, 9, 3, "iron").box("arm_" + side, k * 6.5 - 2, 21.5, -2, 4, 4, 4, "brass")
+        m.bone("fore_" + side, (k * 6.5, 15, 0), "arm_" + side).box("fore_" + side, k * 6.5 - 2, 8, -2, 4, 7, 4, "copper").box("fore_" + side, k * 6.5 - 1.5, 6, -1.5, 3, 2, 3, "iron")
+        m.bone("leg_" + side, (k * 2.8, 11, 0)).box("leg_" + side, k * 2.8 - 1.5, 2, -1.5, 3, 9, 3, "iron").box("leg_" + side, k * 2.8 - 2.2, 0, -2.5, 4.4, 2.5, 6.5, "brass")
+    if gardener:
+        m.box("fore_r", 4, 1, -3, 5, 5, 6, "steel").box("fore_r", 6, 3, 3, 1.2, 1.2, 6, "steel").box("fore_r", 5, 4, 8, 3, 3, 1.2, "steel")
+    else:
+        m.box("fore_r", 6, 5.5, -1, 1.2, 1.5, 11, "iron").box("fore_r", 4.5, 4, 8, 4.5, 4.5, 4, "steel")
+
+    def loop(t):
+        # il lève, il frappe, il attend ; toujours
+        k = math.sin(math.pi * min(1, t / 0.45)) if t < 0.45 else 0
+        hit = math.exp(-abs(t - 0.5) * 30)
+        if gardener:
+            s = wave(t)
+            return {"body": (0, 0, 0, 8 + 2 * s, 6 * s, 0), "head": (0, 0, 0, 14, -8 * s, 0), "arm_r": (0, 0, 0, -52, 10 * s, 0), "fore_r": (0, 0, 0, -8 + 16 * wave(t, 0.2), 0, 0),
+                    "arm_l": (0, 0, 0, 10, 0, -6)}
+        return {"body": (0, -0.5 * hit, 0, 4 + 6 * hit - 6 * k, 0, 0), "head": (0, 0, 0, 12 - 10 * k, 0, 0), "arm_r": (0, 0, 0, -30 - 85 * k + 14 * hit, 0, 0),
+                "fore_r": (0, 0, 0, -20 - 30 * k, 0, 0), "arm_l": (0, 0, 0, -26, 0, 4), "fore_l": (0, 0, 0, -40, 0, 0)}
+
+    def walk(t):
+        s = wave(t)
+        return {"body": (0, 0.6 * abs(s), 0, 3, 0, 3 * s), "leg_l": (0, 0, 0, 28 * s, 0, 0), "leg_r": (0, 0, 0, -28 * s, 0, 0), "arm_l": (0, 0, 0, -20 * s, 0, -4),
+                "arm_r": (0, 0, 0, 20 * s - 12, 0, 4), "fore_r": (0, 0, 0, -16, 0, 0), "head": (0, 0, 0, 0, 0, -4 * s)}
+
+    def salute(t):
+        k = min(1, t / 0.25)
+        return {"arm_l": (0, 0, 0, -20 * k, 0, -100 * k), "fore_l": (0, 0, 0, 0, 0, -118 * k), "head": (0, 0, 0, -6 * k + 1.5 * wave(t), 0, 0), "arm_r": (0, 0, 0, 0, 0, 4)}
+
+    def strike(t):
+        k = 1 - 2 * abs(min(1, t * 1.4) - 0.5) if t < 0.72 else 0
+        return {"arm_r": (0, 0, 0, -130 * k, 0, 0), "fore_r": (0, 0, 0, -24, 0, 0), "body": (0, 0, 0, -8 * k, 14 * k, 0)}
+
+    def broken(t):
+        flick = 3 * wave(t) if t > 0.8 else 0
+        return {"body": (0, -9, 0, -16 + flick, 0, 5), "head": (0, 0, 0, 34, 10, 12 + flick), "arm_l": (0, 0, 0, 22, 0, -10), "arm_r": (0, 0, 0, 14 + flick, 0, 14),
+                "leg_l": (0, -9, 2, -86, 8, 0), "leg_r": (0, -9, 2, -84, -10, 0)}
+    m.anim(60, loop), m.anim(24, walk), m.anim(50, salute), m.anim(20, strike), m.anim(70, broken)
+    return m, {name: None}
+
+
+def number_seven():
+    return automaton("number_seven", False)
+
+
+def gardener():
+    return automaton("gardener", True)
+
+
+def magnetar():
+    """Magnétare : un aimant qui flotte, avec un œil entre les deux pôles. Le frapper retourne sa polarité."""
+    m = Model("magnetar", {"red": stain("8E2A20", "A83828", "C04C38", "DC7058"), "tip": stain("B4BCBC", "C8D0D0", "DCE4E2", "F6FAF8"), "iron": stain(*IRON),
+                           "eye": stain(*AMBER), "blue": stain("1E4A8E", "2A60B0", "3C7CD0", "6CACF0"), "dust": lambda n: mt.pebbles(n, ["2A2624", "3E3834", "544C46", "6E645C"])})
+    m.bone("body", (0, 14, 0)).box("body", -9, 6, -3, 18, 6, 6, "red").box("body", -9, 12, -3, 6, 8, 6, "red").box("body", 3, 12, -3, 6, 8, 6, "red")
+    m.box("body", -9, 20, -3, 6, 5, 6, "tip").box("body", 3, 20, -3, 6, 5, 6, "tip").box("body", -7, 4.5, -2.5, 14, 2, 5, "iron")
+    m.bone("eye", (0, 16, 0), "body").box("eye", -2.5, 13.5, -2.5, 5, 5, 5, "eye")
+    m.mark("eye", 0, "front", (2, 1, 1, 3, "3A2410"))
+    m.bone("ring", (0, 15, 0))
+    for i in range(6):
+        a = math.radians(60 * i)
+        x, z = 13 * math.sin(a), 13 * math.cos(a)
+        m.box("ring", x - 1, 14 + (i % 2) * 2, z - 1, 2, 2, 2, "dust").box("ring", x * 0.86 - 0.5, 11 + (i % 3) * 3, z * 0.86 - 0.5, 1, 1, 1, "dust")
+
+    def drift(t):
+        s = wave(t)
+        return {"body": (0, 1.5 * s, 0, 5 * wave(t, 0.3), 0, 7 * s), "eye": (0, 0.5 * wave(t, 0.2), 0, 0, 14 * wave(t, 0.1), 0), "ring": (0, 1.2 * wave(t, 0.3), 0, 8, 360 * t, 6)}
+
+    def flip(t):
+        k = t * t * (3 - 2 * t)
+        return {"body": (0, 3 * math.sin(math.pi * t), 0, 0, 0, 360 * k), "ring": (0, 0, 0, 0, 720 * t, 0, 1 + 0.5 * math.sin(math.pi * t), 1, 1 + 0.5 * math.sin(math.pi * t))}
+    m.anim(60, drift), m.anim(24, flip)
+    return m, {"magnetar": None, "magnetar_blue": {"red": "blue"}}
+
+
+def foreman():
+    """Contremaître Zéro : six blocs, une casquette, un sifflet, un cadran dans la poitrine et un porte-bloc."""
+    def dial(n):
+        return mt.panel(n, ["F2E4BE", "F8EED2", "FDF8E8", "2A2320", "C8953E"], lambda x, y: 3 if (x in (7, 8) and 2 < y < 8) or (y == 8 and 7 <= x < 12) else
+                        4 if math.hypot(x - 7.5, y - 7.5) > 7.2 else 3 if (x in (7, 8) and y in (1, 14)) or (y in (7, 8) and x in (1, 14)) else None)
+    m = Model("foreman", {"iron": stain(*IRON), "brass": stain(*BRASS), "copper": stain(*COPPER), "eye": stain(*AMBER), "dial": dial, "navy": stain("121A34", "1A2546", "24325C", "34467C"),
+                          "steel": stain("5C6468", "747E82", "8E999C", "B8C4C4"), "paper": lambda n: mt.Tex(n, ["DCCEA4", "ECE2C2", "F6F0DA", "8A7E62"]).blotch([2, 5, 3], 5, 5, 0.3).draw(
+                              lambda x, y, c: 3 if y % 3 == 1 and 1 < x < 13 else None),
+                          "hot": lambda n: mt.glowing(n, ["D8621C", "F0842C", "FF9A40", "FFB85C", "FFD890", "FFF6DC"], 0.7, 4), "white": stain("D8D4C8", "E6E2D8", "F2F0E8", "FFFFFF")}, 256)
+    m.drawn.add("dial")
+    m.bone("hips", (0, 34, 0)).box("hips", -11, 30, -8, 22, 8, 16, "iron").box("hips", -12, 36, -9, 24, 3, 18, "brass")
+    m.bone("chest", (0, 38, 0), "hips").box("chest", -15, 39, -10, 30, 30, 20, "navy").box("chest", -16, 66, -11, 32, 5, 22, "brass").box("chest", -9, 43, 6, 18, 22, 4.5, "hot")
+    m.box("chest", -1, 39, 10, 2, 5, 0.8, "brass").box("chest", -7, 45, -16, 14, 20, 6, "iron").box("chest", -5, 62, -15, 3, 12, 3, "brass").box("chest", 2, 62, -15, 3, 15, 3, "brass")
+    for side, k in (("l", -1), ("r", 1)):
+        m.bone("door_" + side, (k * 9.5, 54, 10.5), "chest").box("door_" + side, -9.5 if k < 0 else 0, 43, 10.2, 9.5, 22, 1.6, "copper")
+        m.box("door_" + side, min(k * 1, k * 2.2), 53, 11.6, 1.2, 4, 1, "brass")
+        for y in (45, 49, 60):
+            m.box("chest", k * 12.4 - 1, y, 9.8, 2, 2, 1, "brass")
+    m.bone("head", (0, 71, 0), "chest").box("head", -4, 70, -4, 8, 4, 8, "iron").box("head", -9, 74, -8, 18, 14, 16, "copper", front="dial").box("head", -9.6, 73, -8.6, 19.2, 2, 17.2, "brass")
+    m.box("head", -10, 86, -9, 20, 7, 18, "navy").box("head", -10.6, 85, -9.6, 21.2, 2, 19.2, "brass").box("head", -8, 84.6, 8, 16, 1.4, 7, "navy").box("head", -2.5, 88, 8.8, 5, 4, 1, "brass")
+    m.bone("cap", (0, 90, 0), "head").box("cap", -11, 92, -10, 22, 3, 21, "navy")
+    m.bone("lash", (0, 77, 8), "head").box("lash", -6, 76.5, 7.8, 12, 1.6, 1.4, "white")
+    for side, k in (("l", -1), ("r", 1)):
+        m.bone("arm_" + side, (k * 19, 66, 0), "chest").box("arm_" + side, k * 19 - 4.5, 60, -5, 9, 11, 10, "brass").box("arm_" + side, k * 19 - 3, 46, -3, 6, 15, 6, "steel")
+        m.bone("fore_" + side, (k * 19, 46, 0), "arm_" + side).box("fore_" + side, k * 19 - 4, 30, -4, 8, 17, 8, "navy").box("fore_" + side, k * 19 - 4.5, 29, -4.5, 9, 3, 9, "brass")
+        m.box("fore_" + side, k * 19 - 3.5, 22, -3.5, 7, 7, 7, "white").box("fore_" + side, k * 19 - 1.2, 16, -1.2, 2.4, 6, 2.4, "white").box("fore_" + side, k * 15.5 - 1.2, 21, -1.2, 2.4, 6, 2.4, "white")
+        m.bone("leg_" + side, (k * 7, 31, 0)).box("leg_" + side, k * 7 - 3, 14, -3, 6, 17, 6, "steel").box("leg_" + side, k * 7 - 5, 4, -5, 10, 14, 10, "navy").box("leg_" + side, k * 7 - 6, 0, -6, 12, 5, 17, "iron")
+        m.box("leg_" + side, k * 7 - 6.2, 0, 8, 12.4, 3, 3.4, "brass")
+    m.box("fore_l", -25, 14, 3, 13, 18, 1.5, "brass", front="paper").box("fore_l", -20, 31, 2.6, 4, 2, 2.6, "steel")
+    m.bone("whistle", (19, 18, 3), "fore_r").box("whistle", 17.5, 14, 2, 3, 3, 6, "brass").box("whistle", 18, 16.5, 2.5, 2, 1.5, 3, "steel")
+
+    def idle(t):
+        s = wave(t)
+        return {"chest": (0, 0.5 * s, 0, 2, 3 * wave(t, 0.3), 0), "head": (0, 0, 0, 6, 12 * wave(t, 0.1), 0), "arm_l": (0, 0, 0, -38, 0, -4), "fore_l": (0, 0, 0, -48, 0, 0),
+                "arm_r": (0, 0, 0, 5 * s, 0, 5), "fore_r": (0, 0, 0, -10, 0, 0)}
+
+    def sleep(t):
+        return {"hips": (0, -14, 0, 0, 0, 0), "chest": (0, 0, 0, 22 + 1.2 * wave(t), 0, 0), "head": (0, 0, 0, 32, 0, 6), "arm_l": (0, 0, 0, 0, 0, -8), "arm_r": (0, 0, 0, -4, 0, 8),
+                "leg_l": (0, -8, 10, -68, 0, 0), "leg_r": (0, -8, 10, -64, 0, 0)}
+
+    def walk(t):
+        s = wave(t)
+        p = idle(t)
+        p.update({"hips": (0, 1.6 * abs(s), 0, 0, 5 * s, 3 * s), "leg_l": (0, 0, 0, 24 * s, 0, 0), "leg_r": (0, 0, 0, -24 * s, 0, 0), "arm_r": (0, 0, 0, 22 * s, 0, 5)})
+        return p
+
+    def whistle(t):
+        k = min(1, t / 0.2) if t < 0.85 else (1 - t) / 0.15
+        shake = 1.2 * wave(t, 0, 14) * (k if t > 0.2 else 0)
+        p = idle(0)
+        p.update({"arm_r": (0, 0, 0, -108 * k, -24 * k, 5), "fore_r": (0, 0, 0, -10 - 74 * k, 0, 0), "head": (0, 0, 0, -10 * k, shake, shake), "chest": (0, 0, 0, -7 * k, 0, 0)})
+        return p
+
+    def point(t):
+        k = math.sin(math.pi * min(1, t * 1.25)) if t < 0.8 else 0
+        k = min(1, 1.5 * k)
+        p = idle(0)
+        p.update({"arm_r": (0, 0, 0, -92 * k, 0, 5), "fore_r": (0, 0, 0, -10 + 6 * k, 0, 0), "chest": (0, 0, 0, 10 * k, -16 * k, 0), "head": (0, 0, 0, 0, 14 * k, 0)})
+        return p
+
+    def stamp(t):
+        k = math.sin(math.pi * min(1, t / 0.5)) if t < 0.5 else 0
+        hit = math.exp(-abs(t - 0.52) * 18)
+        p = idle(0)
+        p.update({"leg_r": (0, 9 * k, 0, -34 * k, 0, 0), "hips": (0, 2 * k - 2.4 * hit, 0, 0, 0, 5 * k), "arm_r": (0, 0, 0, -30 * k, 0, 24 * k)})
+        return p
+
+    def scandal(t):
+        # désobéi ! la vapeur lui sort des oreilles, la poitrine s'ouvre
+        k = min(1, t / 0.12) if t < 0.9 else (1 - t) / 0.1
+        shake = 2 * wave(t, 0, 18) * k
+        return {"chest": (shake * 0.4, 0, 0, -12 * k, 0, 0), "head": (0, 2 * k, 0, -22 * k, 2 * shake, 2 * shake), "cap": (0, 7 * k + shake, 0, 0, 0, 5 * shake), "door_l": (0, 0, 0, 0, 128 * k, 0),
+                "door_r": (0, 0, 0, 0, -128 * k, 0), "arm_l": (0, 0, 0, -30 * k, 0, -58 * k), "arm_r": (0, 0, 0, -30 * k, 0, 58 * k), "fore_l": (0, 0, 0, -60, 0, 0), "fore_r": (0, 0, 0, -50 * k, 0, 0)}
+
+    def retire(t):
+        # il ôte sa casquette, et salue
+        k = min(1, t / 0.35)
+        bow = math.sin(math.pi * min(1, max(0, t - 0.4) / 0.5))
+        return {"chest": (0, 0, 0, 24 * bow, 0, 0), "head": (0, 0, 0, 16 * bow, 0, 0), "arm_r": (0, 0, 0, -150 * k + 70 * bow, 0, 10), "fore_r": (0, 0, 0, -50 * k, 0, 0), "cap": (6 * k, 3 * k, 6 * k, 0, 0, -20 * k),
+                "arm_l": (0, 0, 0, 0, 0, -6), "door_l": (0, 0, 0, 0, 0, 0)}
+    m.anim(60, sleep), m.anim(60, idle), m.anim(30, walk), m.anim(40, whistle), m.anim(36, point), m.anim(26, stamp), m.anim(50, scandal), m.anim(90, retire)
+    return m, {"foreman": None}
+
+
+def ball(m, bone, x, y, z, r, material, band=None):
+    """Une sphère de pixels : quatre pavés croisés."""
+    a, b = r, r * 0.62
+    for w, h, d in ((a, b, b), (b, a, b), (b, b, a), (r * 0.84, r * 0.84, r * 0.5), (r * 0.5, r * 0.84, r * 0.84), (r * 0.84, r * 0.5, r * 0.84)):
+        m.box(bone, x - w, y - h, z - d, 2 * w, 2 * h, 2 * d, material)
+    if band:
+        m.box(bone, x - r - 0.4, y - 1, z - b, 2 * r + 0.8, 2, 2 * b, band).box(bone, x - b, y - 1, z - r - 0.4, 2 * b, 2, 2 * r + 0.8, band)
+
+
+# Les planètes : { rayon de l'orbite, rayon du globe (blocs), matière, liseré, anneau, lune }. Affichées deux fois plus
+# grandes : 8 pixels par bloc. Le bras part du centre ; le moteur fait tourner l'ensemble (automatic_rotate).
+PLANETS = ((4.4, 0.55, "copper", None, 0, 0), (6.2, 0.8, "opal", None, 0, 0), (8, 0.95, "blue", None, 0, 1), (9.6, 0.7, "red", None, 0, 0),
+           (11.6, 1.6, "brass", "red", 0, 1), (13.4, 1.1, "sand", None, 1, 0))
+
+
+def planet(i):
+    orbit, size, stuff, band, ring, moon = PLANETS[i]
+
+    def make():
+        def bright(*pal):
+            return stain(*pal)
+        m = Model("planet_%d" % (i + 1), {
+            "arm": stain(*BRASS), "copper": bright("A8643A", "C07C4C", "D89866", "F0BC90"), "opal": bright("E8C880", "F6DC9C", "FFECC0", "FFFAE8"), "blue": bright("2666B8", "3C84D4", "5CA4EC", "A4D4FF"),
+            "red": bright("A03828", "BC4C36", "D86850", "F49A80"), "brass": lambda n: mt.beds(n, ["B8863A", "CFA252", "E2BC6E", "F8E0A0"]), "sand": bright("4A8674", "5E9C88", "78B8A4", "A8DCCB"),
+            "dim": stain("4A3A26", "58452C", "665036", "7A6244"), "dimarm": stain("4E3A1E", "5E4826", "6E5630", "82683C")}, 256)
+        R, r = orbit * 8, size * 8
+        m.bone("arm", (0, 0, 0)).box("arm", 0, -0.6, -0.6, R - r, 1.2, 1.2, "arm").box("arm", -1.6, -1.6, -1.6, 3.2, 3.2, 3.2, "arm")
+        m.bone("globe", (R, 0, 0), "arm")
+        ball(m, "globe", R, 0, 0, r, stuff, band)
+        if ring:
+            for k in range(4):
+                a, b = ((1, 0), (0, 1), (-1, 0), (0, -1))[k]
+                w = r * 1.9
+                m.box("globe", R + (a * w - 1.6 if a else -w * 0.75), -0.5, b * w - 1.6 if b else -w * 0.75, 3.2 if a else w * 1.5, 1, 3.2 if b else w * 1.5, "arm")
+        if moon:
+            m.bone("moon", (R, 0, 0), "globe").box("moon", R + r + 3, 1, -1.2, 2.4, 2.4, 2.4, "opal").box("moon", R + r - 1, 1.9, -0.3, 4.4, 0.6, 0.6, "arm")
+        m.anim(240, lambda t: {"globe": (0, 0, 0, 0, 360 * t, 14 if ring else 0), "moon": (0, 0, 0, 0, 720 * t, 0)} if moon else {"globe": (0, 0, 0, 0, 360 * t, 14 if ring else 0)})
+        dim = {k: "dim" for k in ("copper", "opal", "blue", "red", "brass", "sand")}
+        dim["arm"] = "dimarm"
+        return m, {"planet_%d" % (i + 1): None, "planet_%d_dim" % (i + 1): dim}
+    return make
+
+
+def clock_hand(name, length, width):
+    """Aiguille : axe à l'origine, pointe vers +y, face vers +z. Huit pixels par bloc."""
+    def make():
+        m = Model(name, {"iron": stain(*IRON), "brass": stain(*BRASS), "eye": stain(*AMBER)}, 256)
+        L, w = length * 8, width * 8
+        m.bone("hand", (0, 0, 0)).box("hand", -w / 2, -L * 0.18, -1, w, L * 0.8, 2, "iron").box("hand", -w * 0.28, -L * 0.16, 1, w * 0.56, L * 0.76, 0.8, "brass")
+        for k in range(5):  # la pique : un losange, puis la pointe
+            y, s = L * (0.62 + 0.05 * k), (1.6, 2.6, 3.0, 2.2, 1.2)[k]
+            m.box("hand", -w * s / 2, y, -1, w * s, L * 0.05, 2, "iron")
+            if 0 < k < 4:
+                m.box("hand", -w * s * 0.3, y, 1, w * s * 0.6, L * 0.05, 0.8, "eye")
+        m.box("hand", -w * 0.35, L * 0.87, -1, w * 0.7, L * 0.13, 2, "iron")
+        m.box("hand", -w * 1.1, -w * 1.1, -1.4, w * 2.2, w * 2.2, 2.8, "iron").box("hand", -w * 0.7, -w * 0.7, 1.4, w * 1.4, w * 1.4, 1, "brass").box("hand", -w * 0.9, -L * 0.24, -1, w * 1.8, L * 0.07, 2, "iron")
+        m.anim(1, lambda t: {})
+        return m, {name: None}
+    return make
+
+
+def clock_gear():
+    """Roue dentée de six blocs de rayon, qui tourne dans son plan (x, y). Huit pixels par bloc ; douze secteurs, six rayons : un sixième
+    de tour suffit à boucler."""
+    m = Model("clock_gear", {"iron": stain(*IRON), "brass": stain(*BRASS), "copper": stain(*COPPER), "eye": stain(*AMBER)}, 256)
+    m.bone("hub", (0, 0, 0)).box("hub", -8, -8, -5, 16, 16, 10, "brass").box("hub", -4, -4, -7, 8, 8, 14, "eye")
+    for i in range(12):
+        n = "s%d" % i
+        m.bone(n, (0, 0, 0), "hub").box(n, -12, 36, -3, 24, 7, 6, "copper").box(n, -11.5, 33, -4, 23, 3.5, 8, "brass").box(n, -4.5, 42, -3, 9, 7, 6, "brass")
+        if i % 2 == 0:
+            m.box(n, -2.5, 6, -2, 5, 28, 4, "copper")
+    m.anim(120, lambda t: dict({"hub": (0, 0, 0, 0, 0, 60 * t)}, **{"s%d" % i: (0, 0, 0, 0, 0, 30 * i) for i in range(12)}))
+    return m, {"clock_gear": None}
+
+
+def fair_pole():
+    """Mât de manège : une barre torsadée, et un siège (os « seat ») qui monte et descend. Deux animations, en opposition."""
+    m = Model("fair_pole", {"brass": lambda n: mt.beds(n, ["9A7236", "B8863A", "CFA252", "EBCB82"], 4), "red": stain("8E2A20", "A83828", "C04C38", "DC7058")})
+    m.bone("pole", (0, 0, 0)).box("pole", -0.8, 0, -0.8, 1.6, 112, 1.6, "brass").box("pole", -2, 0, -2, 4, 2, 4, "red")
+    m.bone("seat", (0, 0, 0)).box("seat", -1.6, 14, -1.6, 3.2, 3, 3.2, "red")
+    for phase in (0, 0.5):
+        m.anim(60, lambda t, phase=phase: {"seat": (0, 5 * wave(t, phase), 0)})
+    return m, {"fair_pole": None}
+
+
 def cloak():
     """Cape portée (3d_armor) : le tronc de la peau de Minecraft, dos et flancs surtout."""
     ash = Model.material("cloak", lambda n: mt.strands(n, ["2C2832", "413C48", "58535E", "716C78"]))
@@ -882,7 +1213,9 @@ def main():
     os.makedirs(os.path.join(ROOT, "models"), exist_ok=True)
     skins = dict(boots(), **cloak())
     for make in (shade_slug, steam_toad, one_eyed_wader, gall_wraith, lady_vitriol, skull_bearer, marrow_cruncher, bell_spine,
-                 gravedigger, unfinished, unfinished_arm, glassblower, glass_scorpion, ash_dervish, thunder_worm, faceless_merchant):
+                 gravedigger, unfinished, unfinished_arm, glassblower, glass_scorpion, ash_dervish, thunder_worm, faceless_merchant,
+                 riveter, filings_rat, number_seven, gardener, magnetar, foreman, clock_gear, fair_pole, clock_hand("hand_hour", 11.5, 0.9),
+                 clock_hand("hand_minute", 17.5, 0.7), *(planet(i) for i in range(len(PLANETS)))):
         m, variants = make()
         m.layout()
         data, path = m.b3d(), os.path.join(ROOT, "models", "netheraddons_%s.b3d" % m.name)

@@ -40,6 +40,7 @@ return function(dir, sulfur)
 		sulfur = { "netheraddons:sulfur_mud", "netheraddons:sulfur_crust" },
 		titans = { "netheraddons:bone_dust", "netheraddons:funeral_moss" },
 		obsidian = { "netheraddons:black_sand", "netheraddons:grey_ash" },
+		mechanical = { "netheraddons:cog_gravel", "netheraddons:oil_gravel" },
 	}
 	function kit.register(name, title, def, spawn)
 		name = "netheraddons:" .. name
@@ -55,7 +56,8 @@ return function(dir, sulfur)
 	end
 
 	for _, name in ipairs({ "shade_slug", "steam_toad", "one_eyed_wader", "gall_wraith", "skull_bearer", "marrow_cruncher",
-		"bell_spine", "gravedigger", "glass_scorpion", "ash_dervish", "thunder_worm", "faceless_merchant" }) do
+		"bell_spine", "gravedigger", "glass_scorpion", "ash_dervish", "thunder_worm", "faceless_merchant",
+		"filings_rat", "riveter", "number_seven", "magnetar" }) do
 		dofile(dir .. name .. ".lua")(kit)
 	end
 	return kit

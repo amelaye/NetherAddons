@@ -292,6 +292,43 @@ def seal(n, pal):
     return t.draw(fn)
 
 
+def scales(n, pal):
+    """Tuiles de cuivre : rangs d'écailles décalées, chacune arrondie en bas."""
+    t = Tex(n, pal).blotch([2, 5, 3], 5, 5, 0.3)
+
+    def fn(x, y, c):
+        row = y // 5 if y < 15 else 0
+        u, v = (x + (4 if row % 2 else 0)) % 8, y % 5 if y < 15 else 0
+        if v == 4 and u in (2, 3, 4, 5) or v == 3 and u in (0, 1, 6, 7):
+            return 0
+        return 4 if v == 0 and u in (3, 4) else 1 + c
+    return t.draw(fn)
+
+
+def starry(n, pal, big):
+    """Émail de nuit ; big : une étoile à quatre branches."""
+    t = Tex(n, pal).blotch([4, 5, 2], 4, 4, 0.2)
+
+    def fn(x, y, c):
+        dx, dy = abs(x - 7.5), abs(y - 7.5)
+        if dx + dy < 2.1:
+            return 5
+        if min(dx, dy) < 1 and max(dx, dy) < (6 if big else 4):
+            return 4
+        return 3 if dx + dy < 4 else None
+    return t.draw(fn)
+
+
+def panel(n, pal, fn):
+    """Matière calme (0 a 2) sur laquelle fn(x, y) pose un dessin simple."""
+    return Tex(n, pal).blotch([2, 6, 2], 4, 4, 0.3).draw(lambda x, y, c: fn(x, y))
+
+
+def spiral(x, y, turns=2.4):
+    r, a = math.hypot(x - 7.5, y - 7.5), math.atan2(y - 7.5, x - 7.5) / (2 * math.pi)
+    return r < 6.6 and (r / 6.6 * turns - a) % 1 < 0.5
+
+
 def canvas(n, pal):
     """Toile à rayures délavées."""
     t = Tex(n, pal).blotch([1, 1], 7, 7, 0.6)
@@ -620,6 +657,113 @@ T = {
     "beacon_lit": lambda n: glowing(n, ["D8621C", "F0842C", "FF9A40", "FFB85C", "FFD890", "FFF6DC"], 0.75, 4),
     "glass_beast": lambda n: strands(n, ["6A5AA0", "8474BC", "A494DA", "CCBEF4"]),
     "vitrified_plank": lambda n: planks(n, ["2A2036", "44365C", "54456E", "685886", "8270A4"]),
+    # Terres mécaniques : l'Horloge Zéro
+    "brass_plate": lambda n: plate(n, ["7A5420", "B8863A", "C89B4B", "EBCB82", "9A7236", "8A8A56", "7A9A7C"], 0.12),
+    "brass_trim": lambda n: Tex(n, ["A87430", "C8953E", "E0B25A", "F6DA96"]).blotch([2, 4, 4, 1.5], 4, 4, 0.25),
+    "iron_frame": lambda n: plate(n, ["141210", "27231F", "302B27", "544C44", "40281C", "523422", "66402A"], 0.2),
+    "copper_scales": lambda n: scales(n, ["28564A", "3C7464", "488472", "569482", "7CBCA8"]),
+    "opal_glass": lambda n: Tex(n, ["FFD07CD8", "FFE0A0E0", "FFF2CCEC", "C8953EF0"]).blotch([3, 5, 3], 4, 4, 0.2).draw(
+        lambda x, y, c: 3 if x == 0 or y == 0 else None),
+    "opal_dead": lambda n: Tex(n, ["3E362AC8", "4C4234C8", "5E5240D0", "2A241CE0"]).blotch([3, 5, 3], 4, 4, 0.2).draw(
+        lambda x, y, c: 3 if x == 0 or y == 0 or x - y in (3, 4) and x > 5 else None),
+    "night_enamel": lambda n: Tex(n, ["0C142C", "101A38", "162246"]).blotch([4, 5, 2], 4, 4, 0.2),
+    "star_dim": lambda n: starry(n, ["0C142C", "101A38", "162246", "1C2A54", "3A4C80", "6478AC"], False),
+    "star_lit": lambda n: starry(n, ["0C142C", "101A38", "162246", "3A5490", "A8C8FF", "FFFFFF"], True),
+    "tube_glass": lambda n: Tex(n, ["9CDCC818", "B8ECDC24", "E4FFF650"]).blotch([4, 4], 4, 4, 0.3).draw(
+        lambda x, y, c: 2 if x in (0, 15) or y in (0, 15) or (x + y == 10 and 2 < x < 8) else None),
+    "clock_floor": lambda n: polished(n, ["141210", "221E1C", "2A2522", "332D29", "463E38"]),
+    "hour_plate": lambda n: polished(n, ["8A5E24", "C08E3C", "D2A24E", "E4B862", "F8DE9C"]),
+    "blue_plate": lambda n: polished(n, ["143A6E", "1E56A0", "2666B8", "3278CC", "6CACF0"]),
+    "red_plate": lambda n: polished(n, ["6E1E16", "9A2E22", "B03A2C", "C64A38", "EE8A72"]),
+    "iris_leaf": lambda n: Tex(n, ["5E4018", "8A6428", "A87C36", "C89B4B", "EBCB82"]).blotch([1, 1], 4, 4, 0.3).draw(
+        lambda x, y, c: 0 if (x + y) % 8 == 0 else 4 if (x + y) % 8 == 1 else 2 + c),
+    "service_door": lambda n: panel(n, ["2A2622", "342F2A", "3E3832", "E0B25A", "171412", "A87430"], lambda x, y:
+                                    (3 if (x + y) // 3 % 2 else 4) if y < 5 or y > 10 else 5 if x in (3, 12) else 4 if x == 8 else None),
+    "molten_brass": lambda n: glowing(n, ["E0701C", "F08A2C", "FFAE3C", "FFCC68", "FFE8A4", "FFFBE0"], 0.75, 4),
+    "sun_core": lambda n: glowing(n, ["6E4420", "8A5628", "B87430", "D8923C", "F2B244", "FFD67C"], 0.6, 4),
+    "sun_noon": lambda n: glowing(n, ["FFB43C", "FFC658", "FFD67C", "FFE6A6", "FFF4D0", "FFFFFF"], 0.75, 4),
+    "furnace_eye": lambda n: vent(n, ["1C1917", "2A2622", "38322D", "6E4A2C", "E0701C", "FFC860"], True),
+    "card_drawer": lambda n: Tex(n, ["1E3A32", "35584C", "406858", "4C7A68", "E0B25A", "F0E2B8"]).blotch([2, 5, 3], 5, 5, 0.3).draw(
+        lambda x, y, c: 0 if x % 8 == 7 or y % 8 == 7 else 5 if y % 8 == 2 and 1 < x % 8 < 5 else 4 if y % 8 == 4 and x % 8 == 3 else 1 + min(c, 2)),
+    "locker": lambda n: Tex(n, ["1E3A32", "35584C", "406858", "4C7A68", "E0B25A"]).blotch([2, 5, 3], 5, 5, 0.3).draw(
+        lambda x, y, c: 0 if x in (0, 15) or y in (3, 5, 7) and 4 < x < 11 else 4 if x == 12 and y in (9, 10) else 1 + min(c, 2)),
+    "punch_clock": lambda n: panel(n, ["8A6428", "A87C36", "B88A40", "F6EBCB", "2A2320", "D8923C"], lambda x, y:
+                                   4 if (x in (7, 8) and 3 < y < 8 or y == 7 and 7 <= x < 11) else 3 if math.hypot(x - 7.5, y - 7) < 5 else
+                                   4 if y == 14 and 3 < x < 12 else 5 if math.hypot(x - 7.5, y - 7) < 6 else None),
+    "mainspring": lambda n: panel(n, ["2A2622", "342F2A", "3E3832", "8A6428", "544C44"], lambda x, y: 3 if spiral(x, y) else 4 if x in (0, 15) or y in (0, 15) else None),
+    "mainspring_wound": lambda n: panel(n, ["2A2622", "342F2A", "3E3832", "FFC24A", "A87430", "FFF0B8"], lambda x, y:
+                                        5 if math.hypot(x - 7.5, y - 7.5) < 1.6 else 3 if spiral(x, y, 3.4) else 4 if x in (0, 15) or y in (0, 15) else None),
+    "gauge": lambda n: panel(n, ["8A6428", "A87C36", "B88A40", "F6EBCB", "2A2320", "C64A38"], lambda x, y:
+                             5 if x - 7 == 8 - y and 7 <= x < 11 else 4 if math.hypot(x - 7.5, y - 7.5) < 4.6 and y > 8 and x in (4, 11) else
+                             3 if math.hypot(x - 7.5, y - 7.5) < 5 else None),
+    "punch_cards": lambda n: Tex(n, ["C8B88C", "DCCEA4", "ECE0BC", "8A7850"]).blotch([2, 5, 3], 6, 6, 0.4).draw(lambda x, y, c: 3 if y % 3 == 2 else None),
+    "desk_leather": lambda n: Tex(n, ["3A1E16", "4A281E", "5A3226", "6E4232"]).blotch([2, 5, 4, 1], 5, 5, 0.3),
+    "old_wood": lambda n: planks(n, ["2E1E14", "4A3220", "583C28", "664832", "7A583E"]),
+    "catwalk": lambda n: Tex(n, [None, "5C5650", "8A8278"]).draw(lambda x, y, c: 2 if x in (0, 15) or y in (0, 15) else 1 if x % 4 == 0 or y % 4 == 0 else 0),
+    "brass_ladder": lambda n: Tex(n, [None, "8A6428", "C89B4B", "EBCB82"]).draw(
+        lambda x, y, c: 2 if x in (2, 13) else 1 if x in (3, 14) else 3 if y % 5 == 1 and 2 < x < 13 else 1 if y % 5 == 2 and 2 < x < 13 else 0),
+    # Terres mécaniques : flore, petits lieux, fête foraine
+    "steam_grille": lambda n: vent(n, ["2A2724", "443E38", "564E47", "7C766C", "1A1816", "0E0C0B"], False),
+    "alloy_vein": lambda n: Tex(n, ["2A2624", "332F2B", "3C3733", "B8863A", "E0B25A", "FFE8AC"]).blotch([3, 4, 3], 4, 4, 0.3).patches([3, 4, 5], 0.3, 4, 0.5),
+    "spring_steel": lambda n: strands(n, ["5C6468", "747E82", "8E999C", "B8C4C4"]),
+    "copper_mushroom": lambda n: art(["6E4A2C", "A8683A", "C8864C", "E8B47C", "6CAA96"], *["................"] * 4, "......1221......", "....12333321....",
+                                     "...1233433321...", "..122334332221..", "..404.0110.404..", "......0110......", "......0110..12..", "..12..0110.1332.",
+                                     ".1332.0110..00..", "..00..0110..00..", "..00..0110..00..", "..00..0000..00.."),
+    "oil_moss": lambda n: blades(n, ["2E2A44", "44407A", "5E8A9A", "A070B0"], 11, 2, 6, 0.4),
+    "cable_vine": lambda n: Tex(n, [None, "1E1A18", "38322D", "8A5628", "C8864C"]).draw(
+        lambda x, y, c: 2 if x == 4 + round(1.5 * math.sin(y * 0.39)) else 1 if x == 5 + round(1.5 * math.sin(y * 0.39)) else
+        4 if x == 10 - round(1.5 * math.sin(y * 0.39 + 1)) else 3 if x == 11 - round(1.5 * math.sin(y * 0.39 + 1)) else 0),
+    "cable_bulb": lambda n: art(["1E1A18", "38322D", "8A5628", "C8864C", "FFC24A", "FFF0B8"], "....10....32....", "....10....32....", "....10....32....", ".....10..32.....",
+                                ".....10..32.....", "......1032......", "......1132......", "......2332......", "......2222......", ".....444444.....",
+                                "....44555544....", "....45555554....", "....45555554....", "....44555544....", ".....444444.....", "................"),
+    "iron_flower": lambda n: art(["3A3530", "5C6468", "8E999C", "D0DADA", "C8864C"], *["................"] * 3, "......2..2......", ".....2332332....", "....233244332...",
+                                 "....23244423....", "....332444233...", "....2332332.....", ".....2..2.......", ".......1........", "...22..1..22....", "....21.1.12.....",
+                                 ".....1111.......", ".......1........", ".......1........"),
+    "last_flower": lambda n: art(["2E6A2A", "4A9A3A", "7CC85A", "FFFFFF", "F4DCE8", "FFC83C"], *["................"] * 2, "......33.33.....", ".....33433433...", "....334455433...",
+                                 "...3344555443...", "....334555433...", "....334444433...", ".....33.3.33....", "........1.......", "...22...1.......", "...122..1..22...",
+                                 "....112.1.221...", "......1111......", "........1.......", "........1......."),
+    "flower_pot": lambda n: Tex(n, ["7E3A24", "96482E", "AC5A3A", "C47250"]).blotch([2, 5, 4, 1], 5, 5, 0.3),
+    "garden_soil": lambda n: soil(n, ["2A1E14", "36281A", "423222", "54422E"]),
+    "fair_canvas_red": lambda n: canvas(n, ["8E2A20", "A03428", "A03428", "8E2A20"]),
+    "fair_canvas_cream": lambda n: Tex(n, ["C8B88C", "D8CAA2", "E6DAB8"]).blotch([2, 5, 3], 6, 6, 0.4),
+    "bulb_off": lambda n: Tex(n, ["3A3028", "4A3E32", "5E5040", "8A6428"]).blotch([3, 4, 2], 4, 4, 0.2).draw(lambda x, y, c: 3 if x in (0, 15) or y in (0, 15) else None),
+    "bulb_on": lambda n: Tex(n, ["FFC24A", "FFD880", "FFF2C8", "C8953E"]).blotch([3, 4, 4], 4, 4, 0.2).draw(lambda x, y, c: 3 if x in (0, 15) or y in (0, 15) else None),
+    "fair_mirror": lambda n: Tex(n, ["A8C4C8", "C4DCDC", "E0F0EE", "C89B4B"]).blotch([3, 5, 3], 3, 3, 0.1).draw(lambda x, y, c: 3 if x in (0, 15) or y in (0, 15) else None),
+    # Terres mécaniques : objets
+    "ancient_alloy": lambda n: art(["7A5420", "A87C36", "C89B4B", "EBCB82", "7CBCA8"], *["................"] * 5, "......3333333...", ".....32222221...", "....322222211...",
+                                   "...3333333211...", "...2222222111...", "...2242222110...", "...222224210....", "...11111110.....", *["................"] * 3),
+    "ancient_component": lambda n: art(["5E4018", "8A6428", "C89B4B", "EBCB82", "FFC24A"], "................", "......22........", "...2..22..2.....", "..222332222.....",
+                                       "...23333321.....", "...2311332......", ".22331.4332220..", ".22331441332211.", "...2331132......", "...23333321.0...", "..222332221000..",
+                                       "...2..22.0..1.0.", "......22..0100..", ".........01.10..", "..........010...", "................"),
+    "iron_filings": lambda n: art(["2E2A28", "4E4844", "76706A", "A8A29A"], *["................"] * 7, "........2.......", "......1.32......", ".....2310.2.....", "....1203213.....",
+                                  "...210231201....", "..12031201321...", ".0110201102110..", "................", "................"),
+    "rivets": lambda n: art(["4E4844", "76706A", "A8A29A", "D8D4CC"], "................", "................", "...1221.........", "..123321........", "..012210..1221..", "....11...123321.",
+                            "....11...012210.", "....11.....11...", "....00.....11...", ".....1221..11...", "....123321.00...", "....012210......", "......11........", "......11........",
+                            "......00........", "................"),
+    "magnet_core": lambda n: art(["3A3530", "B03A2C", "E06A54", "D8D4CC", "FFFFFF", "6CACF0"], "................", "....5......5....", "...3433..3343...", "...3333..3333...", "...1121..1121...",
+                                 "...1121..1121...", "...1121..1121...", "...1121..1121...", "...1122..1121...", "...01122221110..", "....011222110...", ".....0111110....",
+                                 "......00000.....", *["................"] * 3),
+    "spring_shears": lambda n: art(["3A3530", "76706A", "A8B4B4", "E4F0EE", "A87C36", "EBCB82"], "................", "..3..........3..", "..32........23..", "...32......23...",
+                                   "...321....123...", "....321..123....", "....0321123.....", ".....03323......", "......4554......", ".....45..54.....", "....45....54....",
+                                   "....54....45....", "....45....54....", "....454..454....", ".....4555454....", "................"),
+    "foreman_whistle": lambda n: art(["7A5420", "A87C36", "C89B4B", "EBCB82", "2A2320", "C64A38"], *["................"] * 3, "..5.............", ".5.5............", ".5..5.3333333...",
+                                     "..5..322222221..", "...53224422222..", "....3224422211..", "....322222211...", "....32222211....", "....1222211.....", ".....11110......",
+                                     *["................"] * 3),
+    "sunday_watch": lambda n: art(["7A5420", "A87C36", "C89B4B", "EBCB82", "F6EBCB", "2A2320"], ".......33.......", "......3..3......", "......2222......", ".......22.......",
+                                  ".....333333.....", "....34454442....", "...3444544442...", "...3444544442...", "...3444555442...", "...3444444442...", "...3444444441...",
+                                  "....24444421....", ".....222211.....", *["................"] * 3),
+    "card_zero": lambda n: art(["A8946A", "DCCEA4", "F0E6C8", "2A2320", "C64A38"], "................", "................", ".1111111111111..", ".122222222222220", ".123332222222220", ".123232333233320",
+                               ".123232232232320", ".123332222222220", ".122222222222220", ".12232232223222.", ".122222322322220", ".124442222222220", ".122222222222220", "..0000000000000.",
+                               *["................"] * 2),
+    "stop_order": lambda n: art(["A8946A", "DCCEA4", "F6EED6", "4A3E30", "C64A38"], "...11111111.....", "...122222211....", "...1233332211...", "...1222222221...", "...1233333321...",
+                                "...1222222221...", "...1233333221...", "...1222222221...", "...1233332221...", "...1222222221...", "...1222244221...", "...1222444421...", "...1332444421...",
+                                "...1222244221...", "...1111111111...", "................"),
+    "fair_token": lambda n: art(["7A5420", "A87C36", "C89B4B", "EBCB82", "FFF6DC"], *["................"] * 2, ".....333333.....", "....32222221....", "...3224222221...", "..322244222221..",
+                                "..322244444221..", "..322244444221..", "..322242224221..", "..322242224221..", "...3222222221...", "....32222221....", ".....111111.....",
+                                *["................"] * 3),
+    "foreman_cap": lambda n: art(["141C34", "1E2A4C", "2C3C68", "C89B4B", "EBCB82"], *["................"] * 4, "....11222211....", "...1222222221...", "..122224422221..", "..122243342221..",
+                                 "..112224422211..", "..333333333333..", "..000000000000..", "...0000000000...", "....00000000....", *["................"] * 3),
+    "copper_petal": lambda n: art(["A8683A", "E8B47C"], *["................"] * 6, ".......00.......", "......0110......", "......0110......", ".......00.......", *["................"] * 6),
     # Particules et voile du gaz
     "ash": lambda n: puff(n, ["8A868E90", "B0ACB4C8", "D4D0D8E0"], 4.4),
     "shard": lambda n: art(["8C78CC", "C0B2F2", "F0EAFF"], *(["................"] * 4 + ["........2.......", ".......221......", "......2211......",
@@ -691,13 +835,13 @@ T = {
     "grey_ash": lambda n: soil(n, ["625F66", "6E6B72", "79767D", "88858B"], (1, 5, 5, 1.5)),
     "night_quartz": lambda n: Tex(n, ["4A3E80", "5E5098", "7466B2", "9488CE", "BCB2E8"]).shards(16, [1, 2, 1, 3, 2, 0]).dots(4, 5),
     # Mécanique
-    "slag_rock": lambda n: stone(n, ["3C3733", "48423D", "534C46", "625A52"]),
-    "cog_gravel": lambda n: pebbles(n, ["3E3833", "554E47", "675F56", "7A7166", "8A5C3A", "A8843E"]),
-    "rusted_plate": lambda n: plate(n, ["4E3426", "7E5A42", "8C664A", "A68062", "75401F", "8E5228", "A66634"], 0.42),
+    "slag_rock": lambda n: stone(n, ["2A2624", "332F2B", "3C3733", "48423D"]),
+    "cog_gravel": lambda n: pebbles(n, ["2C2825", "3A3530", "443E38", "4E4740", "5E4230", "74592E"]),
+    "rusted_plate": lambda n: plate(n, ["3A261C", "644632", "70503A", "8A6A50", "66381C", "7E4824", "945A2E"], 0.42),
     "amber_lamp": lambda n: lamp(n, ["4A3220", "6E4C2E", "D8902C", "F2B244", "FFD67C"]),
     "verdigris_plate": lambda n: plate(n, ["2E4C42", "7C5E3C", "8E6E48", "8CB4A0", "4A7868", "5C8E7C", "70A48F"], 0.66),
     "pipe_bundle": lambda n: pipes(n, ["3E2E22", "6E5238", "8E6C48", "B48E60", "7E4A2A"]),
-    "scrap_block": lambda n: pebbles(n, ["3A3632", "5C544C", "746A60", "7C4E32", "9A6A42", "5A7A6C", "A09A90"]),
+    "scrap_block": lambda n: pebbles(n, ["2A2724", "443E38", "564E47", "6A4430", "80583A", "46645A", "7C766C"]),
     "oil_gravel": lambda n: pebbles(n, ["1E1C1F", "2A272B", "343036", "403B42", "3E3A56"]),
     "iron_grate": lambda n: grate(n, ["1C1A19", "262321", "5C5650", "6E675F", "8A8278"]),
     # Entrailles

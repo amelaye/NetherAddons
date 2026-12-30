@@ -23,11 +23,13 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	dofile(dir .. "alembic_blocks.lua")(kit)
 	dofile(dir .. "titans_blocks.lua")(kit)
 	dofile(dir .. "obsidian_blocks.lua")(kit)
+	dofile(dir .. "mechanical_blocks.lua")(kit)
 	local Plan = dofile(dir .. "plan.lua")(regions)
 	local kinds, small, big = {}, {}, {} -- small, big : noms des lieux par biome
 	kit.world, kit.unworld = Plan.world, Plan.unworld
+	dofile(dir .. "upkeep.lua")(kit)
 	for _, name in ipairs({ "baths", "caravan", "maw", "orchestra", "chalet", "knucklebones",
-		"black_lighthouse", "glass_caravan", "fulgurite_garden" }) do
+		"black_lighthouse", "glass_caravan", "fulgurite_garden", "railless", "greenhouse", "hospital" }) do
 		kinds[name] = dofile(dir .. name .. ".lua")(kit)
 		local biome = kinds[name].biome
 		small[biome] = small[biome] or {}
@@ -36,7 +38,10 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	kinds.alembic = dofile(dir .. "alembic.lua")(kit)
 	kinds.nave = dofile(dir .. "nave.lua")(kit)
 	kinds.palace = dofile(dir .. "palace.lua")(kit)
-	for _, name in ipairs({ "alembic", "nave", "palace" }) do big[kinds[name].biome] = name end
+	kinds.clockzero = dofile(dir .. "clockzero.lua")(kit)
+	for _, name in ipairs({ "alembic", "nave", "palace", "clockzero" }) do big[kinds[name].biome] = name end
+	kinds.carousel = dofile(dir .. "carousel.lua")(kit)
+	local wonders = { mechanical = "carousel" } -- la merveille d'une région, quand elle n'a pas de grand site
 	M.kinds = kinds
 
 	-- À appeler dans `fit` avant une étape coûteuse : la recherche reprendra au passage suivant
@@ -116,9 +121,8 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 		local names, grand = {}, big[cell.biome]
 		for i = 1, #choices do names[i] = choices[(first + i - 1) % #choices + 1] end
 		if grand and regions:hash(salt + 2, cell.cx, cell.cz) < kinds[grand].chance then names[0] = grand end
-		for i = names[0] and 0 or 1, #choices do
-			if #list >= wanted + (list[1] and kinds[list[1].kind].big and 1 or 0) then break end
-			local name = names[i]
+		-- i choisit les tirages de ce lieu : ils ne dépendent pas des autres
+		local function settle(name, i)
 			local margin = kinds[name].half and kinds[name].half + APART / 2
 			local x, y, z
 			for try = 1, kinds[name].tries or TRIES do
@@ -133,10 +137,20 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 					site.kind, site.cell, site.seed = name, cell, floor(rnd(15) * 1000000)
 					site.key = name .. ":" .. site.x .. "," .. site.y .. "," .. site.z
 					list[#list + 1] = site
-					break
+					return true
 				end
 				if try % SLICE == 0 then coroutine.yield() end
 			end
+		end
+		if names[0] then settle(names[0], 0) end
+		local wonder = wonders[cell.biome]
+		if wonder and #list == 0 and regions:hash(salt + 3, cell.cx, cell.cz) < kinds[wonder].chance then
+			settle(wonder, 9)
+		end
+		wanted = wanted + #list -- le grand site, ou la merveille, s'ajoute aux petits lieux
+		for i = 1, #choices do
+			if #list >= wanted then break end
+			settle(names[i], i)
 		end
 	end
 
@@ -152,6 +166,17 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 		if not ok then error(err) end
 		if coroutine.status(cell.search) ~= "dead" then return false end
 		cell.sites, cell.search, cell.found = cell.found, nil, nil
+		return true
+	end
+
+	-- Vrai si les lieux autour d'un point sont déjà cherchés. Une boucle de jeu attend qu'ils le soient (M.live s'en
+	-- charge par tranches) : M.list finirait la recherche d'une traite, et figerait le serveur.
+	function M.is_ready(pos)
+		local stage = regions:stage_at(pos.x, pos.y, pos.z)
+		local cx, cz = floor(pos.x / regions.size), floor(pos.z / regions.size)
+		for i = cx - 1, cx + 1 do for j = cz - 1, cz + 1 do
+			if not regions:cell(stage, i, j).sites then return false end
+		end end
 		return true
 	end
 
@@ -339,6 +364,7 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 
 	function M.live(players)
 		for _, kind in pairs(kinds) do if kind.live then kind.live(players) end end
+		kit.start_upkeep(players)
 		-- Chercher à l'avance les lieux des régions voisines : sinon le premier chunk qui les touche attendrait
 		players.register_watcher(function(_, state)
 			if not state.pos or not state.biome then return end
@@ -410,17 +436,29 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 			local p = Plan.world(site, x, y, z)
 			return p.x - site.x + width / 2 + 0.5, p.y - site.y + down + 0.5, p.z - site.z + width / 2 + 0.5
 		end
+		-- pièces mobiles du lieu : planètes, aiguilles, manège
+		local entities
+		if kinds[site.kind].model_pieces then
+			local a, b = Plan.world(site, 0, 0, 0), Plan.world(site, 0, 0, 1)
+			local yaw = math.atan2(-(b.x - a.x), b.z - a.z)
+			entities = {}
+			for i, e in ipairs(kinds[site.kind].model_pieces(where)) do
+				local x, y, z = spot(e[3], e[4], e[5])
+				entities[i] = { mesh = "netheraddons_" .. e[1] .. ".b3d", textures = { "netheraddons_" .. e[2] .. ".png" }, x = x,
+					y = y, z = z, scale = e[6], roll = e[7], frame = e[8], yaw = yaw + (e[9] or 0), glow = e[10] or 9 }
+			end
+		end
 		if v.orbit then
 			local x, y, z = spot(unpack(v.orbit))
 			local a, _, b = spot(v.orbit[1] + v.from[1], 0, v.orbit[3] + v.from[2])
 			return { orbit = { x = x, y = y, z = z, reach = v.reach, up = v.up, wide = 0.5, from = math.atan2(b - z, a - x) },
-				zoom = v.zoom, w = size.w, h = size.h, down = size.down }
+				zoom = v.zoom, w = size.w, h = size.h, down = size.down, entities = entities }
 		end
 		local x, y, z = spot(unpack(v.eye))
 		local a, b, c = spot(unpack(v.target))
 		local flat = math.sqrt((a - x) ^ 2 + (c - z) ^ 2)
 		return { camera = { x = x, y = y, z = z, yaw = math.atan2(c - z, a - x), pitch = (b - y) / flat }, zoom = v.zoom,
-			w = size.w, h = size.h, down = size.down }
+			w = size.w, h = size.h, down = size.down, entities = entities }
 	end
 
 	return M

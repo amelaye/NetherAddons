@@ -10,7 +10,7 @@ Chaque lot est jouable et validé avant le suivant.
 | 3. L'Alambic Noyé (à valider en jeu) | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
 | 4. Titans (à valider en jeu) | Biome, Nef des Côtes, L'Inachevé | Idem |
 | 5. Désert (à valider en jeu) | Biome, tempêtes, Palais Renversé, Le Souffleur | Idem |
-| 6. Mécanique | Biome, Horloge Zéro, Contremaître Zéro | Aucun joueur bloqué ni écrasé en 100 changements |
+| 6. Mécanique (à valider en jeu) | Biome, Horloge Zéro, Contremaître Zéro, et le Manège Rouillé avancé du lot 10 | Aucun joueur bloqué ni écrasé en 100 changements |
 | 7. Abysses | Biome, dose, Crâne du Réacteur, Criticalis, pistolet laser | Jouable avec et sans Technic et `3d_armor` |
 | 8. Passerelle Technic | Générateur, déchets, vitrification, décontamination | Bilan d'énergie validé, aucune boucle gratuite |
 | 9. Entrailles | Biome, alerte, Castel-Cœur, Cœur-Roi | Voie discrète et voie de force finissables |
@@ -22,9 +22,12 @@ Les lots 2 et 3 forment une **tranche complète** : tout ce qui sera réutilisé
 Une merveille peut être avancée dans le lot de son biome si le temps le permet : c'est un bon premier essai d'assemblage, sans boss.
 
 ## Reprise
-Lots 2 à 5 codés le 30 décembre 2026.
-- **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite palais`, `nef` ou `alambic`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
-- **Ensuite :** lot 6, les Terres mécaniques, après un nouveau go.
+Lots 2 à 6 codés le 30 décembre 2026.
+- **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite horloge`, `palais`, `nef` ou `alambic`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
+- **Lot 6, à regarder de près dans un vrai client :** la rotation du manège et des planètes, le sens des montures, les aiguilles, la taille des ordres de Zéro à l'écran. Les tests ne voient que le serveur.
+- **Lot 6, reste à régler :** le manège est rare (9 % des régions mécaniques, pour 35 % visés) : `fit` et `chance` dans `src/structures/carousel.lua`.
+- **Lot 6, à vérifier :** la force du Magnétare. Sa mesure dans `make itest` (partie `mecanique`) a passé puis échoué ; le test vient d'être réécrit et n'a pas été relancé jusqu'au bout.
+- **Ensuite :** lot 7, les Abysses, après un nouveau go.
 
 ## Tests automatiques
 - Fonctions pures (régions, tirages, placement) testables avec `luajit`, sans le jeu.
@@ -75,3 +78,9 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-30 : un lieu doit tenir entier dans son étage, sinon sa tranche hors de l'étage n'était pas posée. Quelques lieux des lots 2 à 4 ont pu changer de place.
 - 2026-12-30 : le plan d'un grand site se dessine par tranches de quelques millisecondes à l'approche d'un joueur, au lieu de figer le serveur une demi-seconde.
 - 2026-12-30 : coût mesuré après le lot 5, sur 36 chunks : 25 % du temps de `nether`, 28 % avant le lot dans les mêmes conditions.
+- 2026-12-30 : grandes pièces mobiles (aiguilles, planètes, rouages, manège) en entités non sauvegardées, que le client fait tourner seul (`automatic_rotate`, animation en boucle). `src/structures/upkeep.lua` remet chaque seconde ce qui manque.
+- 2026-12-30 : l'heure des Horloges vient du temps du serveur, midi du bloc du soleil. Deux dispositions de portes suffisent : aucune n'isole un pavillon, vérifié par un marcheur simulé.
+- 2026-12-30 : Zéro a une fin sans combat, avec son propre trophée, la Montre du dimanche.
+- 2026-12-30 : un rivet fait 3 de dégâts et non 4 : une salve de six tuait un joueur immobile en pleine santé.
+- 2026-12-30 : une boucle de jeu ne lit les lieux que si `structures.is_ready` : sinon la recherche s'achevait d'une traite et figeait le serveur.
+- 2026-12-30 : fréquence de l'Horloge mesurée sur 120 régions : 41 %. Coût par chunk inchangé depuis le lot 5 (61 ms contre 61, même commande, 62 chunks).

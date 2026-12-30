@@ -1,5 +1,6 @@
 -- Grands ossements du relief : une grille, au plus un par cube, posés au sol des cavernes. Même méthode que les lacs :
 -- place calculée sans lire la carte, forme bâtie une fois en mémoire, chaque chunk en recopie sa part.
+-- aim : le relief tourne son axe +z vers le lieu le plus proche.
 -- Un biome les déclare dans sa palette : relics = { chance, kinds = { { poids, rayon, hauteur, dessin }, ... } }
 
 local floor = math.floor
@@ -76,6 +77,18 @@ return function(dir, regions, palette, cave)
 			end
 		end end end
 		if r and #M.structures.list(r.minp, r.maxp) > 0 then r = false end
+		-- un relief qui vise (tuyaux) tourne son axe vers le lieu le plus proche de sa région
+		if r and palette[r.biome].relics.kinds[r.kind].aim then
+			local here, best = regions:locate(r.x, r.y, r.z), nil
+			for _, s in ipairs(here and M.structures.sites(here.cell) or {}) do
+				local d = (s.x - r.x) ^ 2 + (s.z - r.z) ^ 2
+				if not best or d < best then
+					best, r.goal = d, s
+					local dx, dz = s.x - r.x, s.z - r.z
+					r.turn = math.abs(dx) > math.abs(dz) and (dx > 0 and 1 or 3) or (dz > 0 and 0 or 2)
+				end
+			end
+		end
 		final[key] = r
 		return r
 	end

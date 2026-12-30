@@ -1,7 +1,7 @@
 -- Nether Addons : chargement ordonné, rien d'autre.
 -- Specs : .claude/specs/README.md
 
-netheraddons = { version = "0.6.0" }
+netheraddons = { version = "0.7.0" }
 
 local src = core.get_modpath("netheraddons") .. "/src/"
 
@@ -14,6 +14,7 @@ local sulfur = dofile(src .. "biomes/sulfur/init.lua")(src .. "biomes/sulfur/", 
 local craft = dofile(src .. "bonecraft.lua")
 local titans = dofile(src .. "biomes/titans/init.lua")(src .. "biomes/titans/", nodes, craft)
 local obsidian = dofile(src .. "biomes/obsidian/init.lua")(src .. "biomes/obsidian/", nodes)
+local mechanical = dofile(src .. "biomes/mechanical/init.lua")(src .. "biomes/mechanical/", nodes)
 netheraddons.geysers, netheraddons.gas = sulfur.geysers, sulfur.gas
 
 -- Le mod nether peut être présent mais son royaume désactivé (réglage nether_realm_enabled, ou monde en v6).
@@ -45,7 +46,7 @@ if netheraddons.realm_enabled then
 	netheraddons.mapgen_stats = dofile(src .. "mapgen.lua")(regions, nodes.palette, lakes, {
 		terraces = terraces, structures = structures, relics = relics,
 		details = { sulfur = sulfur.details(regions, lakes), titans = titans.details(regions),
-			obsidian = obsidian.details(regions) },
+			obsidian = obsidian.details(regions), mechanical = mechanical.details(regions) },
 	})
 
 	-- En jeu
@@ -57,6 +58,8 @@ if netheraddons.realm_enabled then
 	sulfur.items()
 	titans.items()
 	obsidian.items()
+	mechanical.items()
+	mechanical.live(netheraddons.players)
 	structures.live(netheraddons.players)
 	dofile(src .. "mobs/init.lua")(src .. "mobs/", sulfur)
 	local S = core.get_translator("netheraddons")
@@ -67,6 +70,7 @@ if netheraddons.realm_enabled then
 	dofile(src .. "bosses/lady_vitriol.lua")(S, bosses, structures, sulfur.gas)
 	dofile(src .. "bosses/unfinished.lua")(S, bosses, structures)
 	dofile(src .. "bosses/glassblower.lua")(S, bosses, structures)
+	dofile(src .. "bosses/foreman.lua")(S, bosses, structures)
 
 	dofile(src .. "commands.lua")(regions, netheraddons.biomes, structures, bosses)
 	core.log("action", ("[netheraddons] %s chargé : Nether de %d à %d, Technic %s"):format(
