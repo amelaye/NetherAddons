@@ -20,7 +20,7 @@ Ce qu'on retient des inspirations : de **YUNG's Better Dungeons**, des donjons �
 |---|---|---|---|---|---|
 | L'Alambic Noyé | Marais | 80 × 56 × 80 | 85 % | 50 % | ~18 |
 | La Nef des Côtes | Titans | 116 × 52 × 116 | 77 % | 40 % | ~17 |
-| Le Palais Renversé | Désert | 80 × 80 × 80 | 71 % | 60 % | ~18 |
+| Le Palais Renversé | Désert | 107 × 126 × 107 | 77 % | 60 % | ~18 |
 | L'Horloge Zéro | Mécanique | 96 × 56 × 96 | 80 % | 50 % | ~17 |
 | Le Castel-Cœur | Entrailles | 128 × 64 × 128 | 52 % | 100 % | ~16 |
 | Le Crâne du Réacteur | Abysses | 96 × 56 × 96 | 80 % | 45 % | ~18 |

@@ -619,6 +619,236 @@ def unfinished_arm():
     return m, {"unfinished_arm": None}
 
 
+# Désert ------------------------------------------------------------------------------------------------------------
+# Le Souffleur : 3,6 blocs de haut, à peine un d'épaisseur. Un miroir à la place du visage, une canne à verre en main.
+def glassblower():
+    m = Model("glassblower", {
+        "robe": lambda n: mt.strands(n, ["A498CC", "B6ABDA", "C8BEE8", "DCD4F6"]), "shade": stain("6A5C94", "786AA4", "8779B4", "988CC2"),
+        "apron": stain("5C2E1C", "703A22", "844729", "9A5632"), "mirror": lambda n: mt.Tex(n, ["C4D8F0", "DCEAFA", "F2F8FF", "FFFFFF"]).blotch(
+            [2, 4, 4, 2], 3, 3, 0.05), "hood": stain("2A2140", "342A4E", "40345E", "4E4170"),
+        "pipe": stain("8A6A3A", "A68248", "C09A58", "D8B670"), "glow": lambda n: mt.glowing(n, ["F0842C", "FF9A40", "FFAE48", "FFC870", "FFE0A0", "FFF6DC"], 0.7, 4),
+    }, 128)
+    for side, x in (("l", -4.5), ("r", 1.5)):
+        m.bone("leg_" + side, (x + 1.5, 23, 0)).box("leg_" + side, x, 1, -1.5, 3, 22, 3, "shade").box("leg_" + side, x - 0.5, 0, -2, 4, 2, 7, "hood")
+    m.bone("hips", (0, 23, 0)).box("hips", -5, 20, -3, 10, 5, 6, "robe").box("hips", -4.5, 8, 2.6, 9, 15, 1, "apron")
+    m.box("hips", -5.5, 11, -3.5, 11, 10, 2, "robe").box("hips", -6, 12, -3, 2, 9, 6, "robe").box("hips", 4, 12, -3, 2, 9, 6, "robe")
+    m.bone("chest", (0, 25, 0), "hips").box("chest", -4.5, 25, -2.5, 9, 16, 5, "robe").box("chest", -3.5, 25, 2.2, 7, 12, 1, "apron")
+    m.box("chest", -7, 38, -3, 14, 4, 6, "hood").box("chest", -1.5, 41, -1.5, 3, 5, 3, "shade")
+    m.bone("head", (0, 45, 0), "chest").box("head", -4, 45, -4, 8, 13, 6, "hood").box("head", -5, 46, -3, 10, 10, 4, "hood")
+    m.box("head", -3.5, 45.5, 2, 7, 11, 1.5, "mirror")
+    m.mark("head", 2, "front", (0, 0, 1, 1, "40345E"), (6, 0, 1, 1, "40345E"), (0, 10, 1, 1, "40345E"), (6, 10, 1, 1, "40345E"), (1, 2, 1, 3, "FFFFFF"),
+           (2, 1, 2, 1, "FFFFFF"))
+    for side, k in (("l", -1), ("r", 1)):
+        x = -8.5 if k < 0 else 6
+        m.bone("arm_" + side, (k * 7.2, 40, 0), "chest").box("arm_" + side, x, 26, -1.5, 2.5, 14, 3, "robe")
+        m.bone("fore_" + side, (k * 7.2, 27, 0), "arm_" + side).box("fore_" + side, x, 13, -1.5, 2.5, 14, 3, "robe")
+        m.box("fore_" + side, x - 0.5, 9, -2, 3.5, 5, 4, "shade")
+    m.bone("pipe", (7.2, 11, 0), "fore_r").box("pipe", 6.6, 10.4, -12, 1.4, 1.4, 38, "pipe")
+    m.bone("bulb", (7.3, 11, 27), "pipe").box("bulb", 4.3, 8, 25, 6, 6, 6, "glow").box("bulb", 5.3, 7, 26, 4, 8, 4, "glow")
+
+    def pose(t, **more):
+        s = wave(t)
+        p = {"chest": (0, 0.3 * s, 0, 3 + 1.5 * s, 0, 0), "head": (0, 0, 0, 4 * wave(t, 0.2), 8 * wave(t, 0.1), 0),
+             "arm_l": (0, 0, 0, -6 + 4 * s, 0, -5), "fore_l": (0, 0, 0, -18 + 4 * wave(t, 0.3), 0, 0),
+             "arm_r": (0, 0, 0, -14 + 3 * wave(t, 0.4), 0, 5), "fore_r": (0, 0, 0, -30, 0, 0), "pipe": (0, 0, 0, 34, 0, 0),
+             "bulb": (0, 0, 0, 0, 0, 0, 1 + 0.08 * s, 1 + 0.08 * s, 1 + 0.08 * s)}
+        p.update(more)
+        return p
+
+    def sleep(t):
+        s = wave(t)
+        return pose(t, hips=(0, -1.5, 0, 0, 0, 0), chest=(0, 0, 0, 16 + 1.5 * s, 0, 0), head=(0, 0, 0, 34 + 2 * s, 0, 0),
+                    arm_l=(0, 0, 0, -44, 16, 0), fore_l=(0, 0, 0, -40, 0, 0), arm_r=(0, 0, 0, -44, -16, 0), fore_r=(0, 0, 0, -40, 0, 0),
+                    pipe=(0, 0, 0, 74, 0, 0), leg_l=(0, 0, 0, 4, 0, 0), leg_r=(0, 0, 0, -4, 0, 0))
+
+    def walk(t):
+        s = wave(t)
+        return pose(t, leg_l=(0, 0, 0, 30 * s, 0, 0), leg_r=(0, 0, 0, -30 * s, 0, 0), hips=(0, 0.8 * abs(s) - 0.8, 0, 0, 4 * s, 0),
+                    chest=(0, 0, 0, 9, -6 * s, 0), arm_l=(0, 0, 0, -24 * s, 0, -5), head=(0, 0, 0, -6, 4 * s, 0))
+
+    def blow(t):
+        k = min(1, t / 0.35) if t < 0.85 else (1 - t) / 0.15
+        puffed = 1 + 0.9 * max(0, min(1, (t - 0.3) / 0.4)) * (1 if t < 0.8 else max(0, (1 - t) / 0.2))
+        return pose(t, chest=(0, 0, 0, -10 * k, 0, 0), head=(0, 0, 0, 6 * k, 0, 0), arm_r=(0, 0, 0, -14 - 74 * k, -22 * k, 5), fore_r=(0, 0, 0, -30 - 40 * k, 0, 0),
+                    arm_l=(0, 0, 0, -6 - 80 * k, 24 * k, -5), fore_l=(0, 0, 0, -18 - 14 * k, 0, 0), pipe=(0, 0, 0, 34 + 130 * k, 0, 0),
+                    bulb=(0, 0, 0, 0, 0, 0, puffed, puffed, puffed))
+
+    def sweep(t):
+        k = min(1, t / 0.55) if t < 0.55 else 1 - 2 * min(1, (t - 0.55) / 0.18) if t < 0.73 else -1 + (t - 0.73) / 0.27
+        return pose(t, chest=(0, 0, 0, 8, -50 * k, 0), arm_r=(0, 0, 0, -70, -30 * k, 30), fore_r=(0, 0, 0, -10, 0, 0), pipe=(0, 0, 0, 70, 0, 0),
+                    arm_l=(0, 0, 0, -30, 0, -20), leg_l=(0, 0, 0, 16 * k, 0, 0), leg_r=(0, 0, 0, -16 * k, 0, 0))
+
+    def reel(t):
+        s = wave(t)
+        return pose(t, hips=(1.2 * s, -4, 0, 0, 0, 6 * s), chest=(0, 0, 0, 26, 0, 10 * s), head=(0, 0, 0, 24, 14 * wave(t, 0.25), 12 * s),
+                    arm_l=(0, 0, 0, -30, 0, -34 + 8 * s), arm_r=(0, 0, 0, -30, 0, 34 + 8 * s), leg_l=(0, 0, 0, 14, 0, -6), leg_r=(0, 0, 0, -14, 0, 6))
+    m.anim(60, sleep), m.anim(50, pose), m.anim(30, walk), m.anim(36, blow), m.anim(28, sweep), m.anim(40, reel)
+    return m, {"glassblower": None}
+
+
+# Scorpiverre : tout en verre. Seul le dard se voit. La variante cendrée sert pendant les tempêtes. ------------------
+def glass_scorpion():
+    def pane(*pal):
+        return lambda n: mt.Tex(n, list(pal)).blotch([5, 4, 1.4], 4, 4, 0.25)
+    m = Model("glass_scorpion", {"shell": pane("B8A4F41E", "CCBEF82C", "F0EAFF60"), "sting": lambda n: mt.glowing(
+        n, ["F0842C", "FF9A40", "FFAE48", "FFC870", "FFE0A0", "FFF6DC"], 0.7, 4), "eye": stain("FF9A40", "FFB85C", "FFD890", "FFF0C8"),
+        "ash": stain("7A7680", "8C8892", "A09CA6", "BAB6C0")})
+    m.bone("body", (0, 5, 0)).box("body", -6, 4, -9, 12, 5, 17, "shell").box("body", -5, 8, -7, 10, 2, 12, "shell")
+    m.box("body", -4, 7, 7.5, 1.5, 1.5, 1.5, "eye").box("body", 2.5, 7, 7.5, 1.5, 1.5, 1.5, "eye")
+    for side, k in (("l", -1), ("r", 1)):
+        m.bone("claw_" + side, (k * 5, 6, 7), "body").box("claw_" + side, min(k * 5, k * 9), 5, 7, 4, 2.5, 7, "shell")
+        m.box("claw_" + side, min(k * 5.5, k * 11), 4.5, 13, 5.5, 4, 6, "shell").box("claw_" + side, min(k * 5.5, k * 7), 5, 18, 1.5, 2.5, 5, "shell")
+        m.box("claw_" + side, min(k * 9.5, k * 11), 5, 18, 1.5, 2.5, 5, "shell")
+        for i in range(3):
+            m.bone("leg_%s%d" % (side, i), (k * 6, 5, 4 - 5 * i), "body").box("leg_%s%d" % (side, i), min(k * 6, k * 13), 4.5, 3.3 - 5 * i, 7, 1.5, 1.5, "shell")
+            m.box("leg_%s%d" % (side, i), min(k * 12, k * 13.5), 0, 3.3 - 5 * i, 1.5, 5, 1.5, "shell")
+    parent, y, z = "body", 7, -9
+    for i in range(4):
+        m.bone("tail%d" % i, (0, y, z), parent)
+        w = 5 - 0.6 * i
+        m.box("tail%d" % i, -w / 2, y - w / 2, z - 6, w, w, 6.5, "shell")
+        parent, z = "tail%d" % i, z - 6
+    m.bone("dart", (0, y, z), parent).box("dart", -2, y - 2, z - 4, 4, 4, 4, "sting").box("dart", -0.8, y - 0.8, z - 9, 1.6, 1.6, 5, "sting")
+
+    def base(t, legs=0.0, tail=0.0):
+        p = {"body": (0, 0.3 * wave(t), 0, 0, 0, 0)}
+        for i in range(4):
+            p["tail%d" % i] = (0, 0, 0, 38 + 5 * wave(t, 0.1 * i) + tail * (14 if i else -30), 4 * wave(t, 0.2), 0)
+        p["dart"] = (0, 0, 0, 24 + tail * 20, 0, 0)
+        for side, k in (("l", -1), ("r", 1)):
+            p["claw_" + side] = (0, 0, 0, 0, k * (12 + 8 * wave(t, 0.3 * (k > 0))), 0)
+            for i in range(3):
+                w = wave(t, i / 3 + (0.5 if k > 0 else 0))
+                p["leg_%s%d" % (side, i)] = (0, 0, 0, 0, k * legs * w, k * (4 + legs * 0.4 * max(0, wave(t, i / 3 + 0.25 + (0.5 if k > 0 else 0)))))
+        return p
+
+    def strike(t):
+        k = math.sin(math.pi * min(1, t * 1.6)) if t < 0.625 else 0
+        p = base(t, 0, k)
+        p["body"] = (0, 0, 2 * k, -8 * k, 0, 0)
+        return p
+    m.anim(40, base), m.anim(16, lambda t: base(t, 26)), m.anim(18, strike)
+    return m, {"glass_scorpion": None, "glass_scorpion_ashen": {"shell": "ash"}}
+
+
+# Derviche de cendre : une robe qui tourne, presque rien dedans. ----------------------------------------------------
+def ash_dervish():
+    m = Model("ash_dervish", {"ash": lambda n: mt.strands(n, ["86828C", "9A96A0", "AEAAB4", "C6C2CC"]), "deep": stain("3A363E", "464250", "565160", "686272"),
+                              "ember": lambda n: mt.glowing(n, ["D8621C", "F0842C", "FF9A40", "FFB85C", "FFD890", "FFF6DC"], 0.6, 4)})
+    m.bone("skirt", (0, 16, 0))
+    for i, (w, y, h) in enumerate(((20, 1, 4), (17, 5, 4), (13, 9, 4), (9, 13, 4))):
+        m.box("skirt", -w / 2, y, -w / 2, w, h, w, "ash", bottom="ember")
+    for i in range(4):
+        m.bone("flap%d" % i, (0, 3, 0), "skirt")
+        x, z = ((9, 0), (0, 9), (-9, 0), (0, -9))[i]
+        m.box("flap%d" % i, x - 3, 0, z - 3, 6, 3, 6, "ash")
+    m.bone("chest", (0, 17, 0)).box("chest", -4, 16, -2.5, 8, 10, 5, "deep").box("chest", -5, 23, -3, 10, 4, 6, "ash").box("chest", -1.5, 18, 2.2, 3, 5, 1, "ember")
+    m.bone("head", (0, 27, 0), "chest").box("head", -3, 27, -3, 6, 6, 6, "deep").box("head", -3.5, 32, -3.5, 7, 7, 7, "ash")
+    m.mark("head", 0, "front", (1, 2, 1, 2, "FFAE48"), (4, 2, 1, 2, "FFAE48"))
+    for side, k in (("l", -1), ("r", 1)):
+        m.bone("arm_" + side, (k * 5, 25, 0), "chest").box("arm_" + side, min(k * 5, k * 18), 23.5, -1.5, 13, 3, 3, "ash").box("arm_" + side, min(k * 17, k * 20), 23.5, -1.5, 3, 3, 3, "ember")
+
+    def still(t):
+        s = wave(t)
+        return {"skirt": (0, 0, 0, 4 * s, 0, 5 * wave(t, 0.25), 0.82, 1, 0.82), "chest": (0, 0, 0, 14 + 4 * s, 0, 8 * wave(t, 0.25)),
+                "head": (0, 0, 0, 20, 0, 14 * s), "arm_l": (0, 0, 0, 20, 0, 58 + 6 * s), "arm_r": (0, 0, 0, 20, 0, -58 - 6 * s)}
+
+    def spin(t):
+        p = {"skirt": (0, 0.6 * wave(t, 0, 2), 0, 0, -360 * t, 0, 1.12, 0.95, 1.12), "chest": (0, 0, 0, 0, -360 * t, 0), "head": (0, 0, 0, -10, 0, 8),
+             "arm_l": (0, 0, 0, 0, 0, -16), "arm_r": (0, 0, 0, 0, 0, 28)}
+        for i in range(4):
+            p["flap%d" % i] = (0, 2 + 1.2 * wave(t, i / 4), 0, 0, 0, 0)
+        return p
+    m.anim(40, still), m.anim(24, spin)
+    return m, {"ash_dervish": None}
+
+
+# Ver-foudre : neuf blocs, dont la moitié reste sous le sable quand il surgit. --------------------------------------
+def thunder_worm():
+    m = Model("thunder_worm", {"plate": lambda n: mt.beds(n, ["5A4A8C", "6C5CA2", "8070B8", "A090D6"], 5), "belly": stain("C8BCEC", "D8CEF6", "E8E2FF", "F6F2FF"),
+                               "bolt": lambda n: mt.glowing(n, ["7FA8F8", "98BCFF", "B0D0FF", "CCE2FF", "E6F2FF", "FFFFFF"], 0.6, 4), "maw": stain("2A1A2E", "361F38", "442844", "553252"),
+                               "tooth": stain("D8CEFF", "E8E2FF", "F4F0FF", "FFFFFF")}, 256)
+    parent, y = None, -72
+    for i in range(9):
+        name, w = "seg%d" % i, (11, 14, 16, 17, 18, 18, 17, 16, 14)[i]
+        m.bone(name, (0, y, 0), parent).box(name, -w / 2, y, -w / 2, w, 12, w, "plate", front="belly")
+        m.box(name, -w / 2 + 1.5, y + 12, -w / 2 + 1.5, w - 3, 4, w - 3, "bolt")
+        if i >= 3:
+            m.box(name, -1.5, y + 2, -w / 2 - 4, 3, 7, 5, "plate")
+        parent, y = name, y + 16
+    m.bone("head", (0, y, 0), parent).box("head", -8, y, -8, 16, 5, 16, "plate").box("head", -6, y + 5, -6, 12, 0.5, 12, "maw")
+    for i, (dx, dz) in enumerate(((0, 1), (1, 0), (0, -1), (-1, 0))):
+        m.bone("jaw%d" % i, (dx * 7, y + 4, dz * 7), "head")
+        w, d = (12, 4) if dx == 0 else (4, 12)
+        m.box("jaw%d" % i, dx * 6.5 - w / 2, y + 4, dz * 6.5 - d / 2, w, 14, d, "plate")
+        m.box("jaw%d" % i, dx * 5 - 1, y + 14, dz * 5 - 1, 2, 7, 2, "tooth")
+
+    def body(t, rise=1.0, lean=0.0, gape=20.0, sway=1.0):
+        p = {"seg0": (0, -150 * (1 - rise), 0, 0, 0, 0)}
+        for i in range(1, 9):
+            p["seg%d" % i] = (0, 0, 0, lean * (i > 3) + sway * 4 * wave(t, i * 0.12), 0, sway * 4 * wave(t, 0.25 + i * 0.12))
+        for i, (dx, dz) in enumerate(((0, 1), (1, 0), (0, -1), (-1, 0))):
+            p["jaw%d" % i] = (0, 0, 0, dz * gape, 0, -dx * gape)
+        return p
+
+    def rise(t):
+        k = min(1, t / 0.45)
+        return body(t, 1 - (1 - k) ** 3, 0, 50 * math.sin(math.pi * min(1, t * 1.3)), 0.4)
+
+    def bite(t):
+        k = math.sin(math.pi * t)
+        return body(t, 1, 13 * k, 10 + 45 * math.sin(math.pi * min(1, t * 1.8)) if t < 0.55 else 8, 0.6)
+
+    def dive(t):
+        return body(t, 1 - t ** 1.6, 6 * t, 6, 1 - t)
+    m.anim(30, rise), m.anim(50, body), m.anim(24, bite), m.anim(24, dive)
+    return m, {"thunder_worm": None}
+
+
+# Marchand sans visage : une cape debout, avec rien dedans que deux braises et une lanterne. ------------------------
+def faceless_merchant():
+    m = Model("faceless_merchant", {"cloak": lambda n: mt.strands(n, ["4C3A68", "5C4A7C", "6E5A90", "8470A8"]), "hem": stain("C08A3A", "D09C48", "E0AE58", "F0C470"),
+                                    "void": stain("06050A", "08070E", "0A0912", "0E0C18"), "glow": lambda n: mt.glowing(
+                                        n, ["D8621C", "F0842C", "FF9A40", "FFB85C", "FFD890", "FFF6DC"], 0.7, 4), "pack": stain("6E4A2A", "80582F", "926838", "A67C46")})
+    m.bone("cloak", (0, 0, 0)).box("cloak", -7, 1, -5, 14, 16, 10, "cloak", bottom="void").box("cloak", -7.5, 0, -5.5, 15, 1.5, 11, "hem", bottom="void")
+    m.bone("chest", (0, 16, 0), "cloak").box("chest", -6, 16, -4, 12, 12, 8, "cloak").box("chest", -2, 16, 3.6, 4, 12, 1, "hem")
+    m.box("chest", -5, 17, -11, 10, 12, 7, "pack").box("chest", -6, 28, -10, 12, 3, 5, "hem").box("chest", 5, 20, -10, 2, 5, 4, "glow")
+    m.bone("hood", (0, 28, 0), "chest").box("hood", -5, 28, -5, 10, 10, 10, "cloak", front="void").box("hood", -5, 37, -5, 10, 1.5, 11, "hem")
+    m.box("hood", -5, 28, 4.8, 1.5, 10, 1.5, "cloak").box("hood", 3.5, 28, 4.8, 1.5, 10, 1.5, "cloak")
+    m.mark("hood", 0, "front", (3, 4, 1, 1, "FFAE48"), (6, 4, 1, 1, "FFAE48"))
+    m.bone("arm", (6.5, 26, 0), "chest").box("arm", 5.5, 24, -2, 4, 4, 12, "cloak", front="void").box("arm", 7, 12, 9, 1, 13, 1, "hem").box("arm", 5.5, 7, 7.5, 4, 5, 4, "glow")
+
+    def idle(t):
+        s = wave(t)
+        return {"cloak": (0, 1.5 + 1.2 * s, 0, 0, 0, 2 * wave(t, 0.2)), "hood": (0, 0, 0, 5 + 4 * s, 12 * wave(t, 0.15), 0), "arm": (0, 0, 0, 5 * wave(t, 0.4), 0, 0)}
+
+    def bow(t):
+        k = math.sin(math.pi * t)
+        return {"cloak": (0, 1.5, 0, 0, 0, 0), "chest": (0, 0, 0, 32 * k, 0, 0), "hood": (0, 0, 0, 20 * k, 0, 0), "arm": (0, 0, 0, -40 * k, -20 * k, 0)}
+    m.anim(60, idle), m.anim(36, bow)
+    return m, {"faceless_merchant": None}
+
+
+def cloak():
+    """Cape portée (3d_armor) : le tronc de la peau de Minecraft, dos et flancs surtout."""
+    ash = Model.material("cloak", lambda n: mt.strands(n, ["2C2832", "413C48", "58535E", "716C78"]))
+    clear, ember = (0, 0, 0, 0), (255, 174, 72, 255)
+
+    def worn(x, y):
+        if 16 <= x < 40 and 16 <= y < 32:  # tronc
+            if y < 20:
+                return ash[y % 16][x % 16] + (255,) if 20 <= x < 28 else clear
+            front = 20 <= x < 28
+            if front and 22 <= x < 26:
+                return ember if y == 20 and x in (23, 24) else clear
+            return clear if y == 31 and x % 3 == 0 else ash[y % 16][x % 16] + (255,)
+        if 40 <= x < 56 and 20 <= y < 26 or 44 <= x < 48 and 16 <= y < 20:  # épaules
+            return ash[y % 16][x % 16] + (255,)
+        return clear
+    shown = [[worn(32 + x - 4, 20 + y - 8) if 4 <= x < 12 and 8 <= y < 20 else clear for x in range(16)] for y in range(32)]
+    return {"ash_cloak_worn": [[worn(x, y) for x in range(64)] for y in range(32)], "ash_cloak_worn_preview": shown}
+
+
 def boots():
     """Bottes portées (3d_armor) : la peau de jambe de Minecraft, 64 x 32, et l'image d'aperçu."""
     leather, wax = Model.material("boots", stain("5C4428", "6C5232", "7A5E3A", "8A6C44")), Model.material(
@@ -650,9 +880,9 @@ def boots():
 def main():
     check, stale = "--check" in sys.argv, 0
     os.makedirs(os.path.join(ROOT, "models"), exist_ok=True)
-    skins = boots()
+    skins = dict(boots(), **cloak())
     for make in (shade_slug, steam_toad, one_eyed_wader, gall_wraith, lady_vitriol, skull_bearer, marrow_cruncher, bell_spine,
-                 gravedigger, unfinished, unfinished_arm):
+                 gravedigger, unfinished, unfinished_arm, glassblower, glass_scorpion, ash_dervish, thunder_worm, faceless_merchant):
         m, variants = make()
         m.layout()
         data, path = m.b3d(), os.path.join(ROOT, "models", "netheraddons_%s.b3d" % m.name)

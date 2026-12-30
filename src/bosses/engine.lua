@@ -9,7 +9,8 @@
 --   kind, title, entity, hp            lieu, nom affiché, créature, PV pour un joueur
 --   in_arena(site, pos)                vrai dans l'arène ; bed(site) où elle dort ; chest(site) où vient le coffre
 --   phases = { { from = 1, enter = fn, attacks = { nom, ... } }, ... }   de la plus haute part de PV à la plus basse
---   attacks = { nom = { windup, tell(fight, boss), act(fight, boss), tick(fight, boss, dt), last, rest } }
+--   attacks = { nom = { windup, tell(fight, boss), warn(fight, boss, dt) pendant l'annonce, act(fight, boss),
+--                       tick(fight, boss, dt), last, rest } }
 --   phase.peace : plus d'attaque ; attack.pick(fight) : quelle créature la porte
 --   boss.limb : un membre, hors barre de vie
 --   trophy : un objet, ou { fin = objet } quand M.win est appelée avec le nom d'une autre fin que « defeated »
@@ -229,6 +230,8 @@ return function(S, storage, structures, players, config)
 				current.acting, current.time = true, 0
 				fight.last_warning = (core.get_us_time() - current.began) / 1000000 -- secondes d'annonce, pour les tests
 				current.def.act(fight, current.boss, current)
+			elseif current.def.warn then
+				current.def.warn(fight, current.boss, dt, current)
 			end
 			return
 		end

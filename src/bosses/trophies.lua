@@ -150,4 +150,49 @@ return function(S)
 			core.sound_play("netheraddons_bone_note", { pos = pos, gain = 1, pitch = 0.7, max_hear_distance = 24 }, true)
 			return stack
 		end })
+
+	-- CANNE DU VERRIER (Le Souffleur) : un double de verre qui attire les créatures six secondes
+	core.register_entity("netheraddons:lure", {
+		initial_properties = { visual = "mesh", mesh = "character.b3d", textures = { "blank.png" }, physical = true,
+			collide_with_objects = false, collisionbox = { -0.3, 0, -0.3, 0.3, 1.7, 0.3 }, static_save = false,
+				use_texture_alpha = true,
+			glow = 6 },
+		-- mobs_redo n'attaque que ce qui ressemble à une de ses créatures
+		_cmi_is_mob = true, type = "npc", health = 1000,
+		on_activate = function(self) self.object:set_acceleration({ x = 0, y = -9.81, z = 0 }) end,
+		on_punch = function() return true end,
+		on_step = function(self, dtime)
+			self.life = (self.life or 0) + dtime
+			if self.life < 6 then return end
+			core.sound_play("default_break_glass", { pos = self.object:get_pos(), gain = 0.7, max_hear_distance = 20 }, true)
+			for _, obj in ipairs(core.get_objects_inside_radius(self.object:get_pos(), 16)) do
+				local entity = obj:get_luaentity()
+				if entity and entity.attack == self.object and entity.stop_attack then entity:stop_attack() end
+			end
+			self.object:remove()
+		end })
+	core.register_tool("netheraddons:glassmaker_cane", {
+		description = S("Canne du verrier") .. "\n"
+			.. S("Souffle un double de verre : les créatures s'y trompent six secondes"),
+		inventory_image = "netheraddons_glassmaker_cane.png", range = 0,
+		on_use = function(stack, player)
+			if waits(player, "cane", 18) then return stack end
+			local pos, dir = player:get_pos(), player:get_look_dir()
+			local obj = core.add_entity(vector.offset(pos, dir.x * 1.5, 0.1, dir.z * 1.5), "netheraddons:lure")
+			if not obj then return stack end
+			local p, skins = player:get_properties(), {}
+			for i, t in ipairs(p.textures) do skins[i] = "(" .. t .. ")^[colorize:#B8A4F4:150^[opacity:190" end
+			obj:set_properties({ mesh = p.mesh, textures = skins, visual_size = p.visual_size })
+			obj:set_yaw(player:get_look_horizontal())
+			obj:set_animation({ x = 0, y = 79 }, 30)
+			for _, other in ipairs(core.get_objects_inside_radius(pos, 16)) do
+				local entity = other:get_luaentity()
+				if entity and entity._cmi_is_mob and entity.type == "monster" and entity.do_attack and not entity.passive
+					and not entity.fight_key then
+					entity:do_attack(obj, true)
+				end
+			end
+			core.sound_play("netheraddons_glass_open", { pos = pos, gain = 0.8, pitch = 1.3, max_hear_distance = 24 }, true)
+			return stack
+		end })
 end

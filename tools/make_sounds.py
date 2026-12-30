@@ -222,7 +222,63 @@ def titan(s):
     return (voice + 0.7 * s.noise(d, 60, 420) + 0.35 * s.scatter(d, lambda: s.noise(0.05, 500, 2200) * np.exp(-s.t(0.05) * 70), 26)) * s.env(d, 0.4, 1.2), 0.85
 
 
-SOUNDS = [geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal, lady,
+def glass_note(s):
+    """Un verre que l'on frotte : partiels inharmoniques, longue traîne."""
+    d = 2
+    t = s.t(d)
+    out = sum(a * s.tone(d, f * (1 + 0.0015 * np.sin(2 * np.pi * 5 * t))) * np.exp(-t * k) for f, a, k in (
+        (784, 1, 1.8), (1571, 0.4, 2.6), (2113, 0.35, 3.4), (3390, 0.18, 5)))
+    return out * np.minimum(1, t / 0.012), 0.6
+
+
+def glass_open(s):
+    """Le verre qui s'ouvre : une montée de tintements, puis une pluie d'éclats."""
+    d = 2.2
+    t = s.t(d)
+    rise = sum(np.where(t > k * 0.09, np.exp(-(t - k * 0.09) * 4) * np.sin(2 * np.pi * f * (t - k * 0.09)), 0)
+               for k, f in enumerate((523, 659, 784, 988, 1175, 1568)))
+    return rise + 0.5 * s.scatter(d, lambda: s.tone(0.08, s.r.uniform(1800, 4600)) * np.exp(-s.t(0.08) * 50), 46, 0.8), 0.7
+
+
+def blower(s):
+    """La voix du Souffleur : un souffle dans un long tube de verre."""
+    d = 2.6
+    t = s.t(d)
+    f = 146 + 30 * np.sin(np.pi * t / d) + 3 * np.sin(2 * np.pi * 5.5 * t)
+    tube = s.tone(d, f, (1, 0.2, 0.6, 0.12, 0.35, 0.08, 0.2)) * (0.75 + 0.25 * np.sin(2 * np.pi * 5.5 * t))
+    return (tube + 0.5 * s.noise(d, 250, 2400)) * s.env(d, 0.35, 1) + 0.14 * s.tone(d, 1568) * np.exp(-t * 1.4), 0.8
+
+
+def storm(s):
+    """Rafales de cendre : trois souffles qui se croisent, du sable qui crépite."""
+    d = 6
+    t = s.t(d)
+    low = s.noise(d, 70, 420) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.5 * t))
+    high = s.noise(d, 600, 2600) * (0.35 + 0.35 * np.sin(2 * np.pi * 0.33 * t + 2) ** 2)
+    return (low + 0.7 * high + 0.15 * s.scatter(d, lambda: s.noise(0.01, 3000, 8000), 300)) * s.env(d, 1.2, 1.6), 0.65
+
+
+def storm_far(s):
+    d = 5
+    t = s.t(d)
+    return (s.noise(d, 30, 160) + 0.6 * s.tone(d, 41 + 6 * np.sin(2 * np.pi * 0.4 * t), (1, 0.6, 0.4))) * s.env(d, 2, 2), 0.8
+
+
+def quake(s):
+    """Le ver sous le sable : un roulement court, avec le crissement du verre."""
+    d = 1.6
+    t = s.t(d)
+    roll = s.noise(d, 28, 190) * (0.6 + 0.4 * np.sin(2 * np.pi * 9 * t))
+    return (roll + 0.25 * s.noise(d, 900, 3200) * (0.5 + 0.5 * np.sin(2 * np.pi * 21 * t))) * s.env(d, 0.3, 0.6), 0.8
+
+
+def whirl(s):
+    d = 1.6
+    t = s.t(d)
+    return s.noise(d, 350, 2200) * (0.45 + 0.55 * np.sin(2 * np.pi * 4.5 * t) ** 2) * s.env(d, 0.2, 0.5), 0.5
+
+
+SOUNDS = [glass_note, glass_open, blower, storm, storm_far, quake, whirl, geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal, lady,
           bone_clack, bone_wind, bone_note, great_bell, small_bell, growl, chitter, shovel, titan]
 
 

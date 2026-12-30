@@ -4,7 +4,7 @@
 |---|---|
 | Étage | II et III |
 | Ressource | Obsidienne pure |
-| Grand site | Le Palais Renversé, au plus 80 × 80 × 80 |
+| Grand site | Le Palais Renversé, 107 × 126 × 107 au plus |
 | Boss | Le Souffleur, maître-verrier (400 PV, armure 60) |
 | Teintes | `#15131A` `#2B2433` `#4A3A5C` `#0A090C` |
 | Lumière signature | `#FF7A2E` braise |
@@ -14,13 +14,15 @@
 
 | Élément | Contenu |
 |---|---|
-| Ambiance | Noir, violet profond et braise à l'horizon, vue 140 nœuds ; 15 en tempête |
+| Ambiance | Noir, violet profond, braise dans la roche. Aucune brume, même en tempête : on voit toujours loin |
 | Roche, sol | `black_sand` (tombe), `grey_ash`, `black_sandstone`, `volcanic_glass`, `cooling_basalt` encore rougeoyant, filons de `night_quartz` |
 | Lumière | `ember_vein`, veines orangées dans le verre |
-| Flore | Roses de verre coupantes, buissons de cendre qui roulent |
-| Relief | Dunes de 4 à 14 nœuds, piliers de verre de 10 à 40, arches |
+| Flore | Massifs de roses et d'épines de verre, qui coupent ; buissons de cendre |
+| Relief | Dunes en croissant (peau de sable sur du grès, rien ne s'effondre), bouquets de piliers de 12 à 35, arches, éclairs changés en verre |
 
-**Tempêtes de cendres.** Toutes les 8 à 15 min, 90 s, annoncées 20 s avant par un grondement et des cendres qui montent. Hors d'un abri : vue réduite, vitesse -30 %, 1 PV toutes les 4 s. S'abriter : un toit à moins de 4 nœuds et deux murs, ou l'ombre d'un pilier. **La tempête révèle aussi des choses** : portes, caravane, créatures invisibles.
+**Tempêtes de cendres** (`src/storms.lua`). Une seule pour tout le désert. Toutes les 8 à 15 min, 90 s, annoncées 20 s avant par un grondement. **Jamais de brume** : la cendre file à l'horizontale, le vent hurle, vitesse −30 %, 1 PV toutes les 4 s hors d'un abri. S'abriter : un toit à moins de 4 nœuds et deux murs, ou trois blocs de haut du côté du vent. `/na_tempete` (admin) fait passer à la phase suivante.
+
+**Ce que la tempête révèle :** le corps du Scorpiverre, le Marchand, le feu des phares, le coffre-fort de la caravane, la chambre secrète du palais.
 
 **Ressource : obsidienne pure** (`pure_obsidian`), au cœur des grands piliers. Sert aux miroirs, aux lames et aux cadres décoratifs. Elle n'allume pas de portail, pour ne pas changer les règles du mod `nether`.
 
@@ -28,42 +30,43 @@
 | Créature | PV | Dégâts | Comportement | Butin |
 |---|---|---|---|---|
 | **Scorpiverre**, scorpion transparent | 28 | 6 | Presque invisible : on voit son dard luire. La cendre des tempêtes le révèle | Dard de verre |
-| **Derviche de cendre** | 24 | 5 | Intouchable quand il tourne, fragile quand il s'arrête | Cendre vive |
-| **Ver-foudre**, 9 nœuds de long | 90 | 9 | Suit les pas rapides sous le sable, laisse du verre en surgissant. Les piliers sont sûrs | Fulgurite |
-| **Marchand sans visage**, cape vide | – | – | N'apparaît qu'en tempête. Échange contre des objets, jamais deux fois les mêmes | – |
+| **Derviche de cendre** | 24 | 5 | Intouchable quand il tourne (4,5 s), sans défense quand la tête lui tourne (3 s) | Cendre vive |
+| **Ver-foudre**, 9 nœuds de long | 90 | 9 | Suit sous le sable les pas rapides ; le sable tremble 1,3 s, puis il surgit et laisse au plus sept blocs de fulgurite. Marcher accroupi, ou monter sur du verre : il n'entend plus | Fulgurite |
+| **Marchand sans visage**, cape vide | – | – | N'apparaît qu'en tempête et s'en va avec elle. Trois échanges ; les mêmes ne reviennent qu'après cinq tempêtes. Le frapper le disperse | – |
 
 ## Grand site : Le Palais Renversé
-Place trouvée 71 %, tirage 60 %, ~18 sites attendus. Méthode et définitions dans [les règles de structures](../commun/structures.md).
+Place trouvée 77 %, tirage 60 %, ~18 sites attendus. Méthode et définitions dans [les règles de structures](../commun/structures.md).
 
-**L'idée :** un palais de verre noir posé sur un sol miroir. Le reflet est faux : c'est le vrai palais, bâti dessous, tête en bas.
+**L'idée :** un palais de verre noir posé sur un miroir, en plein ciel. Le reflet est faux : c'est le vrai palais, bâti dessous, tête en bas. Le tout tient en équilibre sur la pointe de ce reflet, plantée dans les dunes.
 
-**Silhouette :** neuf flèches effilées et leur double parfait sous la surface, comme une couronne au bord d'un lac.
+**Silhouette :** neuf flèches effilées, leur double exact, et une vague de sable vitrifié qui s'enroule autour en spirale.
 
 ```
            ▲
         ▲  █  ▲
-     ▲  █  █  █  ▲        palais du dessus : beau, vide, silencieux
+     ▲  █  █  █  ▲        palais du dessus : somptueux, désert, toutes ses fenêtres allumées
   ───█──█──█──█──█───     dalle de verre sombre, on voit au travers
-     ▼  █  █  █  ▼        palais du dessous : une fenêtre est allumée
-        ▼  █  ▼
-           ▼              la Fournaise (boss)
+  ╲  ▼  █  █  █  ▼        palais du dessous : une seule salle est allumée
+   ╲    ▼  █  ▼
+    ╲      ▼              la pointe touche le sable
+     ╰─────┴── dunes      la vague : le chemin pour monter
 ```
 
-- **Approche :** traversée des dunes. Le palais disparaît pendant les tempêtes, mais ses fenêtres restent visibles.
-- **Parcours :** en haut, des salles somptueuses et désertes. Un détail diffère entre une salle et son reflet : c'est là qu'est le passage. Quatre différences parmi douze possibles, tirées à chaque site.
-- **Retournement :** en passant dessous, le mobilier est au plafond, les lustres poussent du sol, et la cour d'en haut est devenue votre ciel.
-- **Secret :** se tenir au centre du miroir pendant une tempête ouvre la chambre aux roses de verre.
-- **Après la victoire :** la dalle se fend en étoile, et une braise monte de flèche en flèche jusqu'en haut.
+- **Approche :** le maître des lieux a changé une tempête de sable en verre. On monte dans le creux de la vague, crête au-dessus de la tête, jusqu'au vestibule.
+- **Parcours, en haut :** quatre salles autour de la grande : vestibule, musique, bibliothèque, banquet. Sous chaque sol, la même salle à l'envers, **à un meuble près**, tiré à chaque lieu. Toucher le meuble qui diffère efface la rosace du sol, et une chaîne descend.
+- **Retournement, en bas :** le mobilier est au plafond, les lustres poussent du sol, la voûte étoilée est devenue le plancher (y tomber ne blesse pas). Tout est éteint. Un brasero par salle rallume ses fenêtres ; le quatrième ouvre la Fournaise.
+- **Secret :** se tenir au centre du miroir pendant une tempête. Une chaîne descend de la voûte jusqu'à la chambre aux roses, sous la grande flèche. Son reflet n'a pas de coffre.
+- **Après la victoire :** la dalle se fend en étoile à neuf branches, puis une braise prend de flèche en flèche, en haut comme en bas.
 
-*Technique :* le palais du dessous est le miroir calculé du premier, avec escaliers et dalles retournés. Un seul plan à dessiner. Le « reflet » est une vraie construction vue à travers du verre, sans effet graphique spécial.
+*Technique :* un seul palais est dessiné, l'autre est calculé (`reflect`). Rien n'est écrit sur la carte : rosaces, braseros et portes se lisent dans le monde. L'énigme survit à un arrêt du serveur ; la renaissance du boss la referme.
 
 ## Boss : Le Souffleur, maître-verrier
-Un artisan long et mince au visage-miroir. Il souffle ses ennemis dans le verre.
-1. **Copies :** il souffle un double de verre de chaque joueur. Ils sont fragiles, mais frappent fort.
-2. **Miroirs :** il renvoie les projectiles. Bien orientés, ses propres miroirs lui renvoient les siens.
-3. **Inversion :** la lumière bascule, l'arène se renverse, il marche au plafond. L'attirer sous un lustre et couper la chaîne.
+Un artisan long et mince au visage-miroir. Il souffle ses ennemis dans le verre. On l'éveille en soufflant deux fois dans sa canne, au milieu de la Fournaise.
+1. **Copies (100 à 62 %) :** il se dédouble, et souffle un double de verre de chaque joueur (6 PV, frappe à 4). **Le vrai est le seul qui n'a pas de reflet sous le sol.** Le toucher brise les leurres.
+2. **Miroirs (62 à 30 %) :** son rayon se dessine 2,6 s avant de partir. Quatre miroirs à tourner d'un clic : bien réglés, le rayon fait le tour du carré et lui revient dans le dos (−9 %, assommé 4 s). Ses miroirs se dérèglent alors.
+3. **Inversion (30 à 0 %) :** la lumière vire au violet, il marche au plafond, hors d'atteinte. Ici, les lustres tombent **vers le haut** : l'attirer au-dessus de l'un d'eux et couper la chaîne (−10 %, à terre 7 s). Un lustre repousse en 12 s.
 
-**À apprendre :** son vrai corps est le seul qui n'a pas de reflet au sol.
+**Mesuré avec un vrai client :** verre soufflé, balayage, double, rayon et pluie sont annoncés de 1 à 2,7 s ; aucune attaque ne tue depuis la pleine santé.
 
 ## Merveille : Le Sablier
 **L'idée :** un sablier de verre haut comme un immeuble, planté dans les dunes. Il y a une ville à l'intérieur.
@@ -90,10 +93,11 @@ Un artisan long et mince au visage-miroir. Il souffle ses ennemis dans le verre.
 
 | Structure | L'idée |
 |---|---|
-| Phare noir | Son feu s'allume pendant les tempêtes et sert d'abri |
-| Caravane vitrifiée | Convoi figé par la foudre, encore chargé |
-| Jardin de fulgurites | Tubes de verre en labyrinthe ; le Ver y chasse |
+| Phare noir | Son feu prend tout seul quand la tempête se lève, et son rayon tourne. Un toit, une table, un coffre |
+| Caravane vitrifiée | Deux chariots et leurs bêtes, changés en verre en pleine marche. Le coffre-fort ne s'ouvre que pendant une tempête |
+| Jardin de fulgurites | Labyrinthe de tubes de verre autour d'un arbre d'éclairs. Les allées sont en sable, et le Ver y chasse : on y marche, on n'y court pas |
 
 ## Butin propre au biome
-- **Fabrication clé :** Cape de cendre. Résiste aux tempêtes, réduit la portée de détection.
+- **Fabrication clé :** Cape de cendre. Résiste aux tempêtes ; au-delà de la moitié de sa vue, une créature vous perd. Se porte avec `3d_armor`, ou sur soi sans lui.
+- **Lame d'obsidienne pure :** 10 dégâts, très cassante.
 - **Trophée :** Canne du verrier. Crée un double de verre qui attire les ennemis 6 s.

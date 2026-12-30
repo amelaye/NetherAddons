@@ -214,8 +214,24 @@ core.after(0, function()
 		local relic = na.relics.list(vector.new(grave.x - 150, glow, grave.z - 150),
 			vector.new(grave.x + 150, ghigh, grave.z + 150))[1]
 		if relic then place_jobs[#place_jobs + 1] = { name = "relic", minp = relic.minp, maxp = relic.maxp } end
+		-- le désert : son relief de verre et ses trois petits lieux. Le palais, trop vaste ici, a sa partie de joueur
+		local dune = regions:find_nearest("obsidian", 0, 0, 8)
+		local dlow, dhigh = regions:stage_bounds(dune.stage)
+		local glass = na.relics.list(vector.new(dune.x - 150, dlow, dune.z - 150), vector.new(dune.x + 150, dhigh,
+			dune.z + 150))[1]
+		if glass then place_jobs[#place_jobs + 1] = { name = "glass", minp = glass.minp, maxp = glass.maxp } end
+		local found_desert = { palace = true }
+		for i = -4, 4 do for j = -4, 4 do
+			for _, s in ipairs(na.structures.sites(regions:cell(dune.stage, dune.cx + i, dune.cz + j))) do
+				if not found_desert[s.kind] and s.cell.biome == "obsidian" then
+					found_desert[s.kind] = true
+					place_jobs[#place_jobs + 1] = { name = s.kind, minp = s.minp, maxp = s.maxp }
+				end
+			end
+		end end
 		table.sort(place_jobs, function(a, b) return (a.name < b.name) == (order > 0) end)
-		check(#place_jobs == 10, "terrasses, ossement, six petits lieux et deux grands sites trouvés : " .. #place_jobs)
+		check(#place_jobs == 14, "terrasses, ossement, relief de verre, neuf petits lieux et deux grands sites trouvés : "
+			.. #place_jobs)
 	end
 	local function next_place(done)
 		local job = table.remove(place_jobs)

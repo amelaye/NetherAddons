@@ -9,6 +9,11 @@ local MOODS = {
 		every = { 7, 16 }, -- surtout du silence
 		sounds = { { "netheraddons_bone_wind", 0.3, 0.7, 1.1 }, { "netheraddons_bone_clack", 0.08, 0.6, 0.9 } },
 	},
+	obsidian = {
+		every = { 6, 14 },
+		sounds = { { "netheraddons_glass_note", 0.07, 0.4, 0.7 }, { "netheraddons_storm_far", 0.15, 0.9, 1.2 },
+			{ "netheraddons_whirl", 0.08, 0.5, 0.7 } },
+	},
 	sulfur = {
 		every = { 3, 8 },
 		sounds = {

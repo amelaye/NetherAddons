@@ -9,7 +9,7 @@ Chaque lot est jouable et validé avant le suivant.
 | 2. Marais complet (à valider en jeu) | Relief, geysers, gaz, 4 créatures, 3 petites structures | Une heure de jeu agréable, portails sûrs |
 | 3. L'Alambic Noyé (à valider en jeu) | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
 | 4. Titans (à valider en jeu) | Biome, Nef des Côtes, L'Inachevé | Idem |
-| 5. Désert | Biome, tempêtes, Palais Renversé, Le Souffleur | Idem |
+| 5. Désert (à valider en jeu) | Biome, tempêtes, Palais Renversé, Le Souffleur | Idem |
 | 6. Mécanique | Biome, Horloge Zéro, Contremaître Zéro | Aucun joueur bloqué ni écrasé en 100 changements |
 | 7. Abysses | Biome, dose, Crâne du Réacteur, Criticalis, pistolet laser | Jouable avec et sans Technic et `3d_armor` |
 | 8. Passerelle Technic | Générateur, déchets, vitrification, décontamination | Bilan d'énergie validé, aucune boucle gratuite |
@@ -22,9 +22,9 @@ Les lots 2 et 3 forment une **tranche complète** : tout ce qui sera réutilisé
 Une merveille peut être avancée dans le lot de son biome si le temps le permet : c'est un bon premier essai d'assemblage, sans boss.
 
 ## Reprise
-Lots 2, 3 et 4 codés le 30 décembre 2026.
+Lots 2 à 5 codés le 30 décembre 2026.
 - **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
-- **Ensuite :** lot 5, le Désert d'obsidienne, après un nouveau go.
+- **Ensuite :** lot 6, les Terres mécaniques, après un nouveau go.
 
 ## Tests automatiques
 - Fonctions pures (régions, tirages, placement) testables avec `luajit`, sans le jeu.
@@ -69,3 +69,9 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-30 : combat testé avec un puis quatre vrais clients, et arrêt du serveur en plein combat.
 - 2026-12-30 : toute brume retirée du mod, marais compris. Terrain des Titans assombri pour que les os ressortent.
 - 2026-12-30 : L'Inachevé a deux fins, chacune avec son trophée ; le moteur de boss accepte donc plusieurs issues.
+- 2026-12-30 : tempêtes du désert sans brume, contrairement à la première fiche : la cendre, le vent et l'usure suffisent.
+- 2026-12-30 : le Palais Renversé est suspendu en l'air plutôt que posé au sol, en équilibre sur la pointe de son reflet. Le palais du dessous se voit ainsi de l'extérieur.
+- 2026-12-30 : un plan refuse désormais tout bloc posé entre deux cases : une porte du palais était restée murée pour cette raison.
+- 2026-12-30 : un lieu doit tenir entier dans son étage, sinon sa tranche hors de l'étage n'était pas posée. Quelques lieux des lots 2 à 4 ont pu changer de place.
+- 2026-12-30 : le plan d'un grand site se dessine par tranches de quelques millisecondes à l'approche d'un joueur, au lieu de figer le serveur une demi-seconde.
+- 2026-12-30 : coût mesuré après le lot 5, sur 36 chunks : 25 % du temps de `nether`, 28 % avant le lot dans les mêmes conditions.

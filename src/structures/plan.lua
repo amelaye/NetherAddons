@@ -37,7 +37,13 @@ return function(regions)
 
 	-- param2 : orientation facedir en local (0 = vers +z, 1 = +x, 2 = -z, 3 = -x ; 20 à 23 la tête en bas)
 	-- what : étiquette du bloc (« acid », « glass »...), pour changer plus tard toute une famille d'un coup
+	local SLICE = 1500 -- blocs dessinés entre deux pauses, pour un plan bâti par tranches
+	local function rest(plan)
+		plan.work = (plan.work or 0) + 1
+		if plan.sliced and plan.work % SLICE == 0 then coroutine.yield() end
+	end
 	function Plan:set(x, y, z, name, param2, what)
+		rest(self)
 		if not name:find(":", 1, true) and name ~= "air" then name = "netheraddons:" .. name end
 		self.blocks[key(x, y, z)] = { x, y, z, name, param2 or 0, what or self.tag }
 	end
@@ -64,8 +70,10 @@ return function(regions)
 	function Plan:finish()
 		local turn, cells = self.site.turn, {}
 		for _, b in pairs(self.blocks) do
+			rest(self)
 			local def, p = core.registered_nodes[b[4]], b[5]
 			assert(def, "bloc inconnu dans un plan : " .. b[4])
+			assert(b[1] % 1 == 0 and b[2] % 1 == 0 and b[3] % 1 == 0, "bloc entre deux cases dans un plan : " .. b[4])
 			if def.paramtype2 == "facedir" then
 				if p < 4 then p = (p + turn) % 4 elseif p >= 20 then p = 20 + (p - 20 - turn) % 4 end
 			elseif def.paramtype2 == "wallmounted" and p >= 2 then

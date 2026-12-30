@@ -358,7 +358,7 @@ local function visit(player, kind)
 		p:set_pos(vector.offset(na.structures.world(s, x, y, z), 0, -0.45, 0))
 		p:set_hp(20)
 	end
-	if kind == "nave" then to(0, 2, 10) else to(0, 4, 24) end
+	if kind == "nave" then to(0, 2, 10) elseif kind == "palace" then to(0, 1, 6) else to(0, 4, 24) end
 	wait(1.5)
 	return s, to
 end
@@ -1116,6 +1116,407 @@ function parts.apaise(player)
 	core.registered_items[n("unfinished_fist")].on_use(ItemStack(n("unfinished_fist")), player)
 	wait(0.4)
 	check(not toad:get_pos() or vector.distance(toad:get_pos(), player:get_pos()) > 3, "Poing inachevé : repousse")
+end
+
+-- Désert d'obsidienne -----------------------------------------------------------------------------------------------
+function parts.desert(player)
+	local storms = na.storms
+	local c, clean, put = scene(player, "obsidian")
+	local function at(x, y, z) return vector.offset(c, x, y, z) end
+	local function sand()
+		clean()
+		local cells = {}
+		for x = -11, 11 do for z = -11, 11 do cells[#cells + 1] = at(x, 0, z) end end
+		core.bulk_set_node(cells, { name = n("black_sand") })
+	end
+	local function spawn(kind, x, z)
+		local obj = core.add_entity(at(x, 0.6, z), n(kind))
+		return obj, obj:get_luaentity()
+	end
+	sand()
+	put(0, 0.6, 0)
+	wait(2)
+	check(player:get_sky(true).type ~= "plain", "désert : pas de brume, le ciel est intact")
+
+	-- Tempête
+	storms.left = 1000
+	check(not storms.is_raging(), "calme au début")
+	storms.advance(1000)
+	wait(1.2)
+	check(storms.phase == "warn" and player:get_hp() == 20, "un grondement d'abord, sans dommage")
+	storms.advance(1000)
+	check(soon(function() return player:get_physics_override().speed_walk < 0.8 end), "à découvert, le vent freine")
+	check(soon(function() return player:get_hp() < 20 end), "et la cendre use")
+	check(player:get_sky(true).type ~= "plain", "tempête : toujours pas de brume")
+	for y = 1, 3 do for _, p in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do set(at(p[1], y, p[2]),
+		n("volcanic_glass")) end end
+	put(0, 0.6, 0)
+	check(soon(function() return player:get_physics_override().speed_walk == 1 end), "entre des piliers, on souffle")
+	wait(4.5)
+	check(player:get_hp() == 20, "à l'abri, aucun dommage (" .. player:get_hp() .. " PV)")
+	sand()
+	put(0, 0.6, 0)
+	player:get_inventory():add_item("main", n("ash_cloak"))
+	check(soon(function() return storms.has_cloak(player) end), "la cape se porte")
+	wait(5)
+	check(player:get_physics_override().speed_walk == 1 and player:get_hp() == 20, "sous la cape, la tempête passe")
+	player:get_inventory():set_list("main", {})
+
+	-- Scorpiverre : la cendre lui rend un corps
+	put(0, 0.6, -9)
+	local obj, e = spawn("glass_scorpion", 0, 9)
+	mobs:set_ai(e, true)
+	check(soon(function() return obj:get_properties().textures[1]:find("ashen") end),
+		"Scorpiverre : visible dans la tempête")
+
+	-- Marchand
+	local merchant = na.merchant.appear(player)
+	check(merchant ~= nil, "Marchand : apparaît dans la tempête")
+	local offers = na.merchant.offers(storms.count)
+	check(#offers == 3 and offers[1] ~= na.merchant.offers(storms.count + 1)[1],
+		"Marchand : trois échanges, d'autres la prochaine fois")
+	local inv = player:get_inventory()
+	check(not na.merchant.deal(player, offers, 1), "Marchand : rien contre rien")
+	inv:add_item("main", offers[1][1] .. " " .. offers[1][2])
+	check(na.merchant.deal(player, offers, 1) and inv:contains_item("main", offers[1][3] .. " " .. offers[1][4])
+		and not inv:contains_item("main", offers[1][1]), "Marchand : l'échange se fait, au compte juste")
+	inv:set_list("main", {})
+	merchant:get_luaentity():on_rightclick(player)
+
+	storms.advance(1000)
+	check(soon(function() return merchant:get_pos() == nil end), "Marchand : part avec la tempête")
+	check(soon(function() return not obj:get_properties().textures[1]:find("ashen") end),
+		"Scorpiverre : redevient transparent")
+	obj:remove()
+	put(0, 0.6, 0)
+	check(soon(function() return player:get_physics_override().speed_walk == 1 end), "calme revenu, vitesse normale")
+
+	-- Derviche : intouchable quand il tourne
+	put(0, 0.6, -5)
+	obj, e = spawn("ash_dervish", 0, 3)
+	check(soon(function() return e.spinning end), "Derviche : il tourne")
+	obj:punch(player, 5, { full_punch_interval = 1, damage_groups = { fleshy = 10 } }, vector.new(0, 0, 1))
+	check(e.health == 24, "Derviche : les coups passent à travers")
+	check(soon(function() return player:get_hp() < 20 end), "Derviche : il touche en tournant")
+	check(soon(function() player:set_hp(20) return not e.spinning end), "Derviche : la tête lui tourne")
+	obj:punch(player, 5, { full_punch_interval = 1, damage_groups = { fleshy = 10 } }, vector.new(0, 0, 1))
+	check(e.health < 24, "Derviche : arrêté, il encaisse")
+	obj:remove()
+
+	-- Ver-foudre : sourd à qui ne court pas, il surgit sous les pas rapides et change le sable en verre
+	sand()
+	put(0, 0.6, 0)
+	obj, e = spawn("thunder_worm", 9, 9)
+	wait(3)
+	check(e.mood == "hunt" and e.buried and player:get_hp() == 20, "Ver-foudre : immobile, on ne risque rien")
+	local told, burst
+	for i = 1, 160 do
+		local v, way = player:get_velocity(), math.floor(i / 8) % 2 == 0 and 1 or -1
+		player:add_velocity({ x = 4 * way - v.x, y = 0, z = -v.z })
+		wait(0.1)
+		if e.mood == "tell" and not told then told = core.get_us_time() end
+		if e.mood == "out" then burst = core.get_us_time() break end
+	end
+	check(told and burst and burst - told > 1000000, "Ver-foudre : le sable tremble une seconde avant")
+	check(burst and not e.buried and obj:get_properties().is_visible, "Ver-foudre : il surgit")
+	wait(0.5)
+	local glass = #core.find_nodes_in_area(at(-11, -2, -11), at(11, 1, 11), { n("fulgurite") })
+	check(glass >= 1 and glass <= 7, "Ver-foudre : " .. glass .. " blocs de sable changés en verre")
+	check(player:get_hp() >= 5, "Ver-foudre : il ne tue pas d'un coup (" .. player:get_hp() .. " PV)")
+	obj:remove()
+	wait(0.3)
+
+	-- Canne du verrier : le double détourne les créatures
+	sand()
+	put(0, 0.6, 0)
+	player:set_hp(20)
+	obj, e = spawn("marrow_cruncher", 5, 0)
+	e.follower = true
+	core.registered_items[n("glassmaker_cane")].on_use(ItemStack(n("glassmaker_cane")), player)
+	check(soon(function() return e.attack and not e.attack:is_player() end), "Canne : la créature se jette sur le double")
+	check(soon(function()
+		for _, o in ipairs(core.get_objects_inside_radius(c, 20)) do
+			local ent = o:get_luaentity()
+			if ent and ent.name == n("lure") then return false end
+		end
+		return true
+	end), "Canne : le double s'efface")
+end
+
+local palace = na.structures.kinds.palace
+function parts.palais(player)
+	local s, to = visit(player, "palace")
+	soon(function() return not bosses.state(s).dirty end)
+	local missing, total, odd, low, high = 0, 0, "", vector.copy(s.maxp), vector.copy(s.minp)
+	for _, cell in ipairs(na.structures.plan(s).cells) do
+		total = total + 1
+		for _, k in ipairs({ "x", "y", "z" }) do low[k], high[k] = math.min(low[k], cell[k]), math.max(high[k], cell[k]) end
+		local got = core.get_node(cell).name
+		if got ~= cell[6] then missing, odd = missing + 1, cell[6] .. " -> " .. got end
+	end
+	check(missing < 40, ("bâti complet : %d écarts sur %d blocs %s"):format(missing, total, odd))
+	check(vector.equals(vector.sort(low, s.minp), s.minp) and vector.equals(select(2, vector.sort(high, s.maxp)), s.maxp),
+		("l'emprise annoncée contient tout : %s %s"):format(core.pos_to_string(vector.subtract(low, s.minp)),
+			core.pos_to_string(vector.subtract(s.maxp, high))))
+	check(#core.find_nodes_in_area(s.minp, { x = s.maxp.x, y = s.minp.y + 60, z = s.maxp.z },
+		{ "default:lava_flowing" }) == 0,
+		"aucune coulée de lave")
+
+	local chains = count(s, { n("glass_chain") })
+	-- le mobilier d'origine est scellé, pas celui qu'un joueur apporte
+	local seat = palace.furniture(1)[1]
+	seat = na.structures.world(s, seat[1], seat[2], seat[3])
+	local mine = na.structures.world(s, 0, 1, 5)
+	set(mine, n("glass_globe"))
+	check(not core.registered_nodes[core.get_node(seat).name].can_dig(seat, player)
+		and core.registered_nodes[n("glass_globe")].can_dig(mine, player),
+			"les meubles du palais restent, ceux des joueurs se reprennent")
+	set(mine, "air")
+
+	-- Quatre salles, quatre différences
+	local oddities = palace.oddities(s)
+	for i, o in ipairs(oddities) do
+		local other
+		for _, f in ipairs(palace.furniture(i)) do
+			if core.registered_nodes[n(f[4])].on_rightclick and (f[1] ~= o.x or f[2] ~= o.y or f[3] ~= o.z) then other = f end
+		end
+		if other then click(na.structures.world(s, other[1], other[2], other[3]), player) end
+		check(not palace.is_passage_open(s, i), "salle " .. i .. " : un autre meuble n'ouvre rien")
+		local up, down = na.structures.world(s, o.x, o.y, o.z), na.structures.world(s, o.x, -o.y, o.z)
+		check(core.get_node(up).name ~= core.get_node(down).name, "salle " .. i .. " : " .. o.name
+			.. " diffère de son reflet")
+		click(up, player)
+		check(palace.is_passage_open(s, i), "salle " .. i .. " : la rosace s'ouvre")
+	end
+	-- on descend vraiment : par la chaîne, jusqu'au sol du dessous
+	local room = palace.ROOMS[1]
+	to(room[1] * 25, 1, room[2] * 25)
+	wait(0.4)
+	to(room[1] * 25, -4, room[2] * 25)
+	wait(2)
+	check(player:get_hp() == 20 and player:get_pos().y < s.y - 3, "en bas, sans blessure (" .. player:get_hp() .. " PV)")
+
+	-- Les braseros, puis la Fournaise
+	local function lit() return count(s, { n("dark_window") }) end
+	local dark = lit()
+	check(dark > 100, dark .. " fenêtres éteintes")
+	for i, r in ipairs(palace.ROOMS) do
+		check(count(s, { n("furnace_door") }) > 0, "la Fournaise est fermée")
+		local pos = na.structures.world(s, r[1] * 29, -11, r[2] * 29)
+		check(core.get_node(pos).name == n("cold_brazier"), "brasero " .. i .. " à sa place")
+		click(pos, player)
+		check(soon(function() return lit() < dark end), "brasero " .. i .. " : des fenêtres se rallument")
+		dark = lit()
+	end
+	check(soon(function() return count(s, { n("furnace_door") }) == 0 end), "les portes de la Fournaise s'ouvrent")
+	-- un arrêt du serveur au milieu des travaux : un clic sur un brasero allumé les termine
+	local r1 = palace.ROOMS[1]
+	local gate = na.structures.world(s, r1[1] * 14, -1, r1[2] * 14)
+	set(gate, n("furnace_door"))
+	click(na.structures.world(s, r1[1] * 29, -11, r1[2] * 29), player)
+	check(soon(function() return core.get_node(gate).name == "air" end), "travaux interrompus : on peut les finir")
+	check(soon(function() return lit() == 0 end), "tout le reflet est allumé")
+
+	-- Le secret : au centre du miroir, pendant la tempête
+	to(0, 1, 0)
+	wait(1.5)
+	check(not palace.is_chamber_open(s), "par temps calme, rien")
+	na.storms.advance(1000)
+	na.storms.advance(1000)
+	check(soon(function() return palace.is_chamber_open(s) end), "dans la tempête, la chaîne descend")
+	wait(2)
+	to(4, 1 - palace.HALL.h, 0)
+	wait(6)
+	check(player:get_hp() == 20 and player:get_physics_override().speed_walk == 1,
+		"le palais et la Fournaise sont des abris")
+	na.storms.advance(1000)
+	local rope = na.structures.world(s, 0, 5, 0)
+	check(not core.registered_nodes[n("glass_chain")].can_dig(rope, player), "la chaîne du palais ne se récolte pas")
+	local closed
+	palace.restore(s, function() closed = true end)
+	check(soon(function() return closed end) and not palace.is_chamber_open(s) and count(s,
+		{ n("glass_chain") }) == chains,
+		"remise en état : chambre et passages refermés, chaînes comprises")
+	check(count(s, { n("furnace_door") }) == 68 and count(s, { n("cold_brazier") }) == 4, "portes et braseros revenus")
+	check(core.is_protected(na.structures.world(s, 5, 1 - palace.HALL.h, 0), "essai"), "la Fournaise est protégée")
+	check(not core.is_protected(na.structures.world(s, 25, 1, 0), "essai"), "les salles ne le sont pas")
+end
+
+function parts.verrier(player)
+	local s, to = visit(player, "palace")
+	soon(function() return not bosses.state(s).dirty end)
+	local H, W = palace.HALL.h, na.structures.world
+	to(0, 1 - H, -4)
+	wait(1)
+	local stand = W(s, 0, 1 - H, 3)
+	click(stand, player)
+	wait(0.3)
+	local early = bosses.fights[s.key]
+	click(stand, player)
+	wait(0.4)
+	local fight = bosses.fights[s.key]
+	check(not early and fight ~= nil, "y souffler deux fois le réveille, pas une seule")
+	if not fight then return end
+	local boss = fight.parts[1]
+	check(math.abs(fight.full - 400) < 1, "400 PV pour un joueur")
+	-- Joue une attaque : durée d'annonce, PV pendant l'annonce, PV au plus bas ensuite
+	local function try(name, x, z, seconds, before)
+		soon(function() return fight.attack == nil end)
+		fight.last_warning, fight.forced, fight.rest = nil, name, 0
+		to(x, 1 - H, z)
+		soon(function() return fight.attack and fight.attack.name == name end)
+		if before then before(fight.attack) end
+		local safe, lowest = 20, 20
+		while fight.attack and not fight.last_warning do
+			safe = math.min(safe, player:get_hp())
+			wait(0.05)
+		end
+		for _ = 1, seconds * 10 do
+			wait(0.1)
+			lowest = math.min(lowest, player:get_hp())
+			if not fight.attack then fight.rest = 1 end
+		end
+		return fight.last_warning or 0, safe, lowest
+	end
+	local function clear()
+		for _, obj in ipairs(core.get_objects_inside_radius(W(s, 0, -10, 0), 25)) do
+			local e = obj:get_luaentity()
+			if e and (e.name == n("glass_double") or e.name == n("glass_decoy")) then obj:remove() end
+		end
+		player:set_hp(20)
+	end
+	local function all(name)
+		local list = {}
+		for _, obj in ipairs(core.get_objects_inside_radius(W(s, 0, -10, 0), 25)) do
+			local e = obj:get_luaentity()
+			if e and e.name == n(name) then list[#list + 1] = obj end
+		end
+		return list
+	end
+
+	-- Première phase
+	local told, safe, lowest = try("blow", 0, -5, 2.5)
+	check(told >= 0.8 and safe == 20 and lowest < 20 and lowest > 5,
+		("verre soufflé : annoncé %.1f s, reste %d PV"):format(told, lowest))
+	clear()
+	told, safe, lowest = try("sweep", 0, -3, 1, function() boss.object:set_pos(vector.offset(W(s, 0, 0.5 - H, -1), 0, 0,
+		0)) end)
+	check(told >= 0.8 and safe == 20 and lowest < 20 and lowest > 8,
+		("balayage : annoncé %.1f s, reste %d PV"):format(told, lowest))
+	clear()
+	told, safe, lowest = try("doubles", 3, -5, 4)
+	check(told >= 0.8 and safe == 20 and lowest < 20 and lowest > 0,
+		("double de verre : annoncé %.1f s, reste %d PV"):format(told, lowest))
+	local double = all("glass_double")[1]
+	check(double ~= nil, "le double me ressemble et me suit")
+	if double then
+		double:punch(player, 5, { full_punch_interval = 1, damage_groups = { fleshy = 8 } }, vector.new(0, 0, 1))
+		check(double:get_pos() == nil, "un coup le brise")
+	end
+	clear()
+	soon(function() return fight.attack == nil end)
+	fight.forced, fight.rest = "split", 0
+	check(soon(function() return #all("glass_decoy") == 2 end), "il se dédouble : deux leurres")
+	wait(0.3)
+	check(#all("glass_reflection") == 2, "chaque leurre a son reflet sous le sol, lui n'en a pas")
+	strike(boss, player, 10)
+	wait(0.4)
+	check(#all("glass_decoy") == 0, "toucher le vrai brise les leurres")
+	clear()
+
+	-- Deuxième phase : les miroirs
+	boss.health = fight.full * 0.6
+	check(soon(function() return fight.phase == 2 end), "à 62 %, les miroirs s'éveillent")
+	local function mirrors(ok)
+		for _, m in ipairs(palace.MIRRORS) do
+			local pos = W(s, m[1], 1 - H, m[2])
+			local way = (pos.x - s.x) * (pos.z - s.z) > 0 and "b" or "a"
+			if (core.get_node(pos).name:sub(-1) == way) ~= ok then click(pos, player) end
+		end
+	end
+	local health
+	told, safe = try("beam", 0, 0, 1, function() mirrors(false) health = boss.health end)
+	check(told >= 2 and safe == 20 and boss.health == health,
+		("rayon mal renvoyé : annoncé %.1f s, il ne le blesse pas"):format(told))
+	fight.stunned = nil
+	try("beam", 0, 0, 0.4, function() mirrors(true) health = boss.health end)
+	check(boss.health <= health - 30 and fight.stunned,
+		("miroirs réglés : son rayon lui coûte %d PV et l'assomme"):format(health - boss.health))
+	fight.stunned = nil
+
+	-- Troisième phase : l'inversion
+	boss.health = fight.full * 0.28
+	check(soon(function() return fight.ceiling and boss.object:get_pos().y > s.y - 1.2 end),
+		"à 30 %, il marche au plafond")
+	health = boss.health
+	strike(boss, player, 40)
+	check(boss.health == health, "là-haut, les coups ne portent pas")
+	told, safe, lowest = try("rain", 2, 2, 2.5)
+	check(told >= 0.8 and safe == 20 and lowest < 20 and lowest > 4,
+		("pluie de verre : annoncée %.1f s, reste %d PV"):format(told, lowest))
+	clear()
+	local L = palace.LUSTRES[1]
+	soon(function() return fight.attack == nil end)
+	fight.rest = 60
+	to(L[1] * 0.85, 1 - H, L[2] + 1)
+	local under = W(s, L[1], 0, L[2])
+	check(soon(function()
+		player:set_hp(20)
+		local p = boss.object:get_pos()
+		return (p.x - under.x) ^ 2 + (p.z - under.z) ^ 2 < 7 -- le lustre fauche plus large que cela
+	end), "il se place au-dessus de sa proie")
+	local anchor = W(s, L[1], 1 - H, L[2])
+	health = boss.health
+	core.registered_nodes[core.get_node(anchor).name].on_punch(anchor, core.get_node(anchor), player)
+	check(soon(function() return fight.stunned end), "chaîne coupée : le lustre tombe vers le haut")
+	check(boss.health <= health - 35, ("il y perd %d PV"):format(health - boss.health))
+	check(soon(function() return boss.object:get_pos().y < s.y - H + 1.5 end), "il s'écrase au sol")
+	health = boss.health
+	strike(boss, player, 10)
+	check(boss.health < health, "au sol, les coups portent")
+	check(core.get_node(anchor).name == "air", "le lustre est parti")
+	wait(5)
+	check(soon(function() player:set_hp(20) return core.get_node(anchor).name == n("lustre_anchor") end),
+		"le lustre repousse")
+
+	-- Victoire
+	local ribs, cracks = count(s, { n("ember_rib") }), count(s, { n("ember_crack") }) -- les troncs de la vague en ont
+	fight.ceiling, fight.stunned = false, 5
+	wait(0.3)
+	boss.health = 1
+	strike(boss, player, 60)
+	wait(0.5)
+	check(bosses.state(s).status == "defeated", "vaincu")
+	local inv = bosses.open_chest(s, player)
+	check(inv and inv:contains_item("main", n("glassmaker_cane")), "la Canne du verrier est dans le coffre")
+	check(soon(function() return count(s, { n("ember_crack") }) > cracks + 40 end), "la dalle se fend en étoile")
+	check(soon(function() return count(s, { n("ember_rib") }) > ribs + 100 end), "la braise gagne les flèches")
+	-- jusqu'à la neuvième
+	soon(function()
+		wait(1)
+		return core.get_node(W(s, palace.TOP[1], palace.TOP[2], palace.TOP[3])).name == n("ember_rib")
+	end)
+	check(core.get_node(W(s, palace.TOP[1], palace.TOP[2], palace.TOP[3])).name == n("ember_rib"),
+		"la dernière flèche prend feu")
+	wait(4)
+
+	-- Renaissance
+	bosses.now = function() return os.time() + 8 * 86400 end
+	player:set_pos({ x = 0, y = 60, z = 0 })
+	check(soon(function() return bosses.state(s).status == "sleep" end), "il revient sept jours plus tard")
+	local began = core.get_us_time()
+	for _ = 1, 4 do if soon(function() return not bosses.state(s).dirty end) then break end end
+	log(("remise en état : %.1f s"):format((core.get_us_time() - began) / 1000000))
+	to(0, 1, 6)
+	wait(2)
+	check(count(s, { n("ember_crack") }) == cracks, "la dalle est refermée")
+	local wrong, example = 0, ""
+	for _, cell in ipairs(na.structures.plan(s).cells) do
+		local got = core.get_node(cell).name
+		if got ~= cell[6] and cell.what ~= "mirror" then wrong, example = wrong + 1, (cell.what or "?") .. " " .. cell[6]
+			.. " -> " .. got end
+	end
+	check(wrong < 30, ("le palais est comme au premier jour : %d écarts %s"):format(wrong, example))
 end
 
 local started = false

@@ -22,10 +22,12 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	dofile(dir .. "blocks.lua")(kit)
 	dofile(dir .. "alembic_blocks.lua")(kit)
 	dofile(dir .. "titans_blocks.lua")(kit)
+	dofile(dir .. "obsidian_blocks.lua")(kit)
 	local Plan = dofile(dir .. "plan.lua")(regions)
 	local kinds, small, big = {}, {}, {} -- small, big : noms des lieux par biome
 	kit.world, kit.unworld = Plan.world, Plan.unworld
-	for _, name in ipairs({ "baths", "caravan", "maw", "orchestra", "chalet", "knucklebones" }) do
+	for _, name in ipairs({ "baths", "caravan", "maw", "orchestra", "chalet", "knucklebones",
+		"black_lighthouse", "glass_caravan", "fulgurite_garden" }) do
 		kinds[name] = dofile(dir .. name .. ".lua")(kit)
 		local biome = kinds[name].biome
 		small[biome] = small[biome] or {}
@@ -33,7 +35,8 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	end
 	kinds.alembic = dofile(dir .. "alembic.lua")(kit)
 	kinds.nave = dofile(dir .. "nave.lua")(kit)
-	for _, name in ipairs({ "alembic", "nave" }) do big[kinds[name].biome] = name end
+	kinds.palace = dofile(dir .. "palace.lua")(kit)
+	for _, name in ipairs({ "alembic", "nave", "palace" }) do big[kinds[name].biome] = name end
 	M.kinds = kinds
 
 	-- À appeler dans `fit` avant une étape coûteuse : la recherche reprendra au passage suivant
@@ -104,7 +107,7 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	-- Petites structures d'une région : deux ou trois, toutes différentes. La recherche s'interrompt de temps en temps :
 	-- M.prepare l'avance par tranches, M.sites la termine d'une traite. Le résultat est le même.
 	local function search(cell, list)
-		local choices = small[cell.biome]
+		local choices = small[cell.biome] or {}
 		local low, high = regions:stage_bounds(cell.stage)
 		local salt = 700000 + cell.stage * 100000
 		local first = floor(regions:hash(salt, cell.cx, cell.cz) * #choices)
@@ -125,8 +128,8 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 				y = floor(low + 40 + rnd(3) * (high - low - 80))
 				-- le tri gratuit d'abord : lire la caverne coûte bien plus cher
 				local site = belongs({ x = x, z = z }, cell, margin) and near_biome(x, z, cell) and kinds[name].fit(x, y, z, rnd)
-				if site and belongs(site, cell, margin) and site.y > low + 20 and site.y < high - 30 and not overlaps(site,
-					list) then
+				if site and belongs(site, cell, margin) and site.y > low + 20 and site.y < high - 30 and site.minp.y > low
+					and site.maxp.y < high and not overlaps(site, list) then
 					site.kind, site.cell, site.seed = name, cell, floor(rnd(15) * 1000000)
 					site.key = name .. ":" .. site.x .. "," .. site.y .. "," .. site.z
 					list[#list + 1] = site
@@ -140,7 +143,7 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	-- Avance la recherche d'une tranche (quelques millisecondes). Vrai quand elle est finie.
 	function M.prepare(cell)
 		if cell.sites then return true end
-		if not small[cell.biome] then cell.sites = {} return true end
+		if not small[cell.biome] and not big[cell.biome] then cell.sites = {} return true end
 		if not cell.search then
 			cell.found = {}
 			cell.search = coroutine.create(search)
@@ -167,7 +170,7 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 				for i = floor(minp.x / size) - 1, floor(maxp.x / size) + 1 do
 					for j = floor(minp.z / size) - 1, floor(maxp.z / size) + 1 do
 						local cell = regions:cell(stage, i, j)
-						if small[cell.biome] and cell.x + reach >= minp.x and cell.x - reach <= maxp.x
+						if (small[cell.biome] or big[cell.biome]) and cell.x + reach >= minp.x and cell.x - reach <= maxp.x
 							and cell.z + reach >= minp.z and cell.z - reach <= maxp.z then
 							for _, s in ipairs(M.sites(cell)) do
 								if terraces.touches(s, { minp = minp, maxp = maxp }) then list[#list + 1] = s end
@@ -196,18 +199,50 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	function M.covers(x, y, z) return M.site_at({ x = x, y = y, z = z }) ~= nil end
 
 	-- Le plan d'un lieu, gardé en mémoire tant qu'il sert
-	local plans, order = {}, {}
-	function M.plan(site)
-		local plan = plans[site.key]
-		if not plan then
-			plan = Plan.new(site)
-			kinds[site.kind].build(plan, site)
-			plan:finish()
-			plans[site.key] = plan
-			order[#order + 1] = site.key
-			if #order > 8 then plans[table.remove(order, 1)] = nil end
+	-- Un grand site demande jusqu'à une demi-seconde de dessin : il se bâtit par tranches quand un joueur approche
+	-- (M.draw_ahead), ou d'une traite si un chunk n'attend pas.
+	local plans, order, drawing = {}, {}, {}
+	local function draw_slice(site)
+		local job = drawing[site.key]
+		if not job then
+			job = { plan = Plan.new(site) }
+			job.plan.sliced = true
+			job.work = coroutine.create(function()
+				kinds[site.kind].build(job.plan, site)
+				job.plan:finish()
+			end)
+			drawing[site.key] = job
 		end
-		return plan
+		local ok, err = coroutine.resume(job.work)
+		if not ok then error(debug.traceback(job.work, err)) end
+		if coroutine.status(job.work) ~= "dead" then return end
+		drawing[site.key], plans[site.key] = nil, job.plan
+		order[#order + 1] = site.key
+		if #order > 8 then plans[table.remove(order, 1)] = nil end
+	end
+	function M.plan(site)
+		while not plans[site.key] do draw_slice(site) end
+		return plans[site.key]
+	end
+	local AHEAD = 260
+	function M.draw_ahead(pos, sites, stop)
+		for _, s in ipairs(sites) do
+			if (s.x - pos.x) ^ 2 + (s.y - pos.y) ^ 2 + (s.z - pos.z) ^ 2 < AHEAD * AHEAD then
+				while not plans[s.key] do
+					if core.get_us_time() > stop then return end
+					draw_slice(s)
+				end
+			end
+		end
+	end
+	-- Nom du bloc prévu par le plan à cet endroit, ou nil
+	function M.planned(site, pos)
+		local plan = M.plan(site)
+		if not plan.index then
+			plan.index = {}
+			for _, c in ipairs(plan.cells) do plan.index[core.hash_node_position(c)] = c[6] end
+		end
+		return plan.index[core.hash_node_position(pos)]
 	end
 
 	-- Ce qu'une structure a le droit de remplacer : l'air, la roche du Nether et nos propres blocs. Jamais le manteau.
@@ -227,6 +262,7 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 		local hollow, big_site = kinds[site.kind].hollow, kinds[site.kind].big
 		if hollow then
 			local c_air, c_rock = core.get_content_id("air"), core.get_content_id(kinds[site.kind].skin)
+			local c_sand = core.get_content_id("netheraddons:black_sand") -- au-dessus du vide, il tomberait
 			for z = math.max(z0, site.minp.z), math.min(z1, site.maxp.z) do
 				for x = math.max(x0, site.minp.x), math.min(x1, site.maxp.x) do
 					local low, high, wall, thick = hollow(site, x, z)
@@ -235,7 +271,7 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 						local vi = area:index(x, from, z)
 						for y = from, to do
 							if wall or y < low or y > high then
-								if data[vi] == deep then data[vi] = c_rock end
+								if data[vi] == deep or data[vi] == c_sand and y > high then data[vi] = c_rock end
 							elseif replaceable[data[vi]] or data[vi] == deep then
 								data[vi] = c_air
 							end
@@ -315,13 +351,15 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 					if core.get_us_time() > stop then return end
 					M.prepare(cell)
 				end
+				M.draw_ahead(state.pos, cell.sites, stop)
 			end end
 		end)
 	end
 
 	-- Travaux sur un lieu déjà bâti (victoire, renaissance) : toute l'emprise est d'abord chargée
 	function M.with_site(site, fn)
-		core.emerge_area(site.minp, { x = site.maxp.x, y = site.minp.y + 64, z = site.maxp.z }, function(_, _, left)
+		core.emerge_area(site.minp, { x = site.maxp.x, y = site.minp.y + (kinds[site.kind].load or 64),
+			z = site.maxp.z }, function(_, _, left)
 			if left == 0 then core.after(0, fn) end
 		end)
 	end
@@ -365,19 +403,24 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	-- Points de vue pour tools/apercu.sh
 	function M.preview(site, where, width)
 		local v = kinds[site.kind].views[where]
+		if not v then return {} end
+		width = v.wide or width
+		local down, size = v.down or 20, { w = v.wide, h = v.tall, down = v.down }
 		local function spot(x, y, z)
 			local p = Plan.world(site, x, y, z)
-			return p.x - site.x + width / 2 + 0.5, p.y - site.y + 20.5, p.z - site.z + width / 2 + 0.5
+			return p.x - site.x + width / 2 + 0.5, p.y - site.y + down + 0.5, p.z - site.z + width / 2 + 0.5
 		end
 		if v.orbit then
 			local x, y, z = spot(unpack(v.orbit))
 			local a, _, b = spot(v.orbit[1] + v.from[1], 0, v.orbit[3] + v.from[2])
-			return { orbit = { x = x, y = y, z = z, reach = v.reach, up = v.up, wide = 0.5, from = math.atan2(b - z, a - x) } }
+			return { orbit = { x = x, y = y, z = z, reach = v.reach, up = v.up, wide = 0.5, from = math.atan2(b - z, a - x) },
+				zoom = v.zoom, w = size.w, h = size.h, down = size.down }
 		end
 		local x, y, z = spot(unpack(v.eye))
 		local a, b, c = spot(unpack(v.target))
 		local flat = math.sqrt((a - x) ^ 2 + (c - z) ^ 2)
-		return { camera = { x = x, y = y, z = z, yaw = math.atan2(c - z, a - x), pitch = (b - y) / flat }, zoom = v.zoom }
+		return { camera = { x = x, y = y, z = z, yaw = math.atan2(c - z, a - x), pitch = (b - y) / flat }, zoom = v.zoom,
+			w = size.w, h = size.h, down = size.down }
 	end
 
 	return M

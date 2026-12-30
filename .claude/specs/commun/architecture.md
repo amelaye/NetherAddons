@@ -14,7 +14,8 @@ netheraddons/
   src/mapgen.lua         la passe unique
   src/cave.lua           lire les cavernes par le calcul, sans la carte
   src/terraces.lua       cascades de vasques
-  src/relics.lua         grands ossements du relief ; src/bonecraft.lua : formes d'os partagées
+  src/storms.lua         tempêtes de cendres du désert
+  src/relics.lua         grands ossements et reliefs de verre ; src/bonecraft.lua : formes d'os partagées
   src/biomes/<biome>/    ce qui est propre à un biome : décors, dangers, objets
   src/players.lua        une seule boucle par joueur, à laquelle les autres s'inscrivent
   src/structures/        placement, plans (en Lua), coffres, mécanismes ; un fichier par petit lieu

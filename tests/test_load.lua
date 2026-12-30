@@ -22,7 +22,12 @@ T.describe("blocs", function()
 			"retort",
 		"marsh_nest", "_puddle", "boss_chest", "_brick", "_polished", "_planks", "blue_torch", "cured_acid", "sulfur_gas$",
 		"marrow_lamp", "singing_bone", "bone_seal", "bone_nest", "burial_mound", "cosy_fire", "bone_rug", "knuckle_face",
-		"bell_bone", "bone_gate", "clapper", "pillar_bone", "last_chisel", "ghost_bone" }
+		"bell_bone", "bone_gate", "clapper", "pillar_bone", "last_chisel", "ghost_bone",
+		"mirror_obsidian", "pure_obsidian", "quartz_rib", "ember_rib", "spire_tip", "fulgurite", "ember_crack", "night_glass",
+		"violet_glass", "ember_glass", "dark_window", "glass_chain", "rosette", "soft_vault", "furnace_door", "glass_chair",
+		"glass_table", "candelabrum", "goblet", "glass_statue", "glass_harp", "lectern", "glass_globe", "glass_rose_bed",
+		"_brazier", "turning_mirror", "lustre", "blowpipe_stand", "molten_glass", "beacon_", "storm_glass", "glass_beast",
+		"vitrified_plank" }
 	local function is_built(name)
 		for _, part in ipairs(BUILT) do if name:find(part) then return true end end
 		return false
@@ -64,12 +69,12 @@ T.describe("blocs", function()
 end)
 
 T.describe("créatures", function()
-	T.it("modèle, peau, sons et butin existent ; elles n'apparaissent que sur le sol du marais, au Nether", function()
+	T.it("modèle, peau, sons et butin existent ; elles n'apparaissent que sur le sol de leur biome, au Nether", function()
 		local env, count = T.env(), 0
 		local function has(path) local f = io.open(T.root .. path) if f then f:close() end return f end
 		for name, def in pairs(env.mobs) do
 			count = count + 1
-			local boss = name:find("lady_vitriol") ~= nil or name:find("unfinished") ~= nil
+			local boss = name:find("lady_vitriol") ~= nil or name:find("unfinished") ~= nil or name:find("glassblower") ~= nil
 			T.ok(has("/models/" .. def.mesh), def.mesh)
 			T.ok(has("/textures/" .. def.textures[1][1]), def.textures[1][1])
 			for key, sound in pairs(def.sounds) do
@@ -85,7 +90,7 @@ T.describe("créatures", function()
 				T.eq(spawn.max_height, -5000)
 			end
 		end
-		T.eq(count, 11)
+		T.eq(count, 15)
 	end)
 	T.it("chaque son joué par le code existe", function()
 		local p = io.popen([[grep -rhoE 'sound_play."netheraddons_[a-z_]+"' "]] .. T.root .. [[/src"]])
