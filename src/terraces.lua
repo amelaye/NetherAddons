@@ -15,6 +15,8 @@ local HEADROOM = 8
 return function(regions, palette, cave, lakes)
 	local M = {}
 	local raw, final = {}, {}
+	local likely = 0 -- la plus forte des chances : écarte la plupart des cubes avant tout calcul
+	for _, p in pairs(palette) do likely = math.max(likely, p.terraces and p.terraces.chance or 0) end
 
 	-- Descente régulière depuis un point dans une direction : hauteur du sol au milieu de chaque marche, ou nil
 	local function descent(x, y, z, ax, az)
@@ -31,6 +33,7 @@ return function(regions, palette, cave, lakes)
 	local function attempt(gx, gy, gz, try)
 		local salt = 500000 + (gy * TRIES + try) * 16
 		local function rnd(k) return regions:hash(salt + k, gx, gz) end
+		if rnd(4) > likely then return false end
 		local x, z = floor((gx + rnd(1)) * CELL), floor((gz + rnd(2)) * CELL)
 		local top = floor((gy + rnd(3)) * CELL_Y)
 		local here = regions:locate(x, top, z)

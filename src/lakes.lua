@@ -15,11 +15,14 @@ for i = 0, 7 do AROUND[i + 1] = { math.cos(i * math.pi / 4), math.sin(i * math.p
 return function(regions, palette, cave)
 	local M = {}
 	local raw, final = {}, {}
+	local likely = 0 -- la plus forte des chances : écarte la plupart des cubes avant tout calcul
+	for _, p in pairs(palette) do likely = math.max(likely, p.lakes and p.lakes.chance or 0) end
 	local is_air, floor_below, height_near = cave.is_air, cave.floor_below, cave.height_near
 
 	local function attempt(gx, gy, gz, try)
 		local salt = 100000 + (gy * TRIES + try) * 16
 		local function rnd(k) return regions:hash(salt + k, gx, gz) end
+		if rnd(4) > likely then return false end
 		local x, z = floor((gx + rnd(1)) * CELL), floor((gz + rnd(2)) * CELL)
 		local top = floor((gy + rnd(3)) * CELL_Y)
 		local here = regions:locate(x, top, z)
@@ -97,10 +100,18 @@ return function(regions, palette, cave)
 	end
 
 	-- Le lac du cube qui contient un point, s'il plaît à `accept`. Moins cher que M.list pour en chercher un au hasard.
-	function M.pick(x, y, z, accept)
+	function M.pick(x, y, z, accept, pause)
 		local gx, gy, gz = floor(x / CELL), floor(y / CELL_Y), floor(z / CELL)
 		local l = candidate(gx, gy, gz)
-		return l and accept(l) and lake(gx, gy, gz) or nil
+		if not l or not accept(l) then return nil end
+		-- ses voisins, qui pourraient lui prendre la place, un étage de cubes à la fois
+		for j = gy - 1, gy + 1 do
+			for i = gx - 2, gx + 2 do
+				pause()
+				for k = gz - 2, gz + 2 do candidate(i, j, k) end
+			end
+		end
+		return lake(gx, gy, gz) or nil
 	end
 
 	-- Lacs qui touchent une zone

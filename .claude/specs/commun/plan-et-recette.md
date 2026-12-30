@@ -63,3 +63,4 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-30 : petites structures dessinées en Lua plutôt qu'en `.mts` : elles varient, se relisent et se testent. Aucun mécanisme n'écrit sur la carte, tout se recalcule depuis le lieu.
 - 2026-12-30 : lacs, terrasses et lieux évitent la roche profonde (bruit sous 0,5), où `nether` cache des sources de lave. La place des lacs a donc changé depuis le lot 1 : un monde commencé avant le signale dans son journal.
 - 2026-12-30 : boue ralentie par `speed_walk`, réglage distinct de celui de `3d_armor`.
+- 2026-12-30 : recherche des lieux découpée en tranches (coroutine) et faite d'avance ; quatre fois plus d'essais, donc plus de lieux. Leur place a changé une dernière fois. Peinture par paires de blocs essayée, plus lente, abandonnée.

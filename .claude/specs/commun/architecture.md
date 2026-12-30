@@ -82,7 +82,7 @@ Valeurs cibles, à mesurer sur la machine du serveur :
 | Dose de radiation | ≤ 0,5 ms par pas à 20 joueurs |
 | Ambiance et tempêtes | ≤ 1 ms par pas à 20 joueurs |
 
-Mesuré le 30 décembre 2026 sur le poste de développement : 43 à 47 % du temps de `nether` par chunk, au-delà de la cible de 30 %. La peinture en prend la moitié. S'y ajoute la recherche des lieux, une seule fois par région : 0,1 s en moyenne, 0,45 s au pire.
+Mesuré le 30 décembre 2026 sur le poste de développement, 36 chunks voisins répartis sur les six biomes et le Nether classique : 25 à 27 % du temps de `nether`, 28 à 31 % dans le marais seul. À remesurer sur le serveur. La recherche des lieux d'une région (0,1 s en moyenne) se fait d'avance, par tranches de quelques millisecondes, dès qu'un joueur est dans une région voisine ; à une arrivée par portail, le premier chunk peut encore l'attendre.
 
 ABM : à éviter. Préférer les minuteurs de nœud ; sinon, borner `min_y` et `max_y` au Nether.
 

@@ -8,7 +8,9 @@
 
 local floor = math.floor
 local SPREAD = 0.35 -- les lieux restent dans ce rayon autour du centre, en part de la taille d'une région
-local TRIES = 320 -- endroits essayés par lieu ; presque tous sont écartés dès la première lecture
+local TRIES = 640 -- endroits essayés par lieu ; presque tous sont écartés dès la première lecture
+local SLICE = 8 -- essais entre deux pauses de la recherche
+local BUDGET = 6000 -- microsecondes de recherche en avance, par joueur et par quart de seconde
 local APART = 70 -- distance minimale entre deux lieux
 local HALF = 19 -- demi-emprise maximale d'une petite structure
 
@@ -27,6 +29,9 @@ return function(dir, regions, cave, lakes, terraces, base)
 	end
 	M.kinds = kinds
 
+	-- À appeler dans `fit` avant une étape coûteuse : la recherche reprendra au passage suivant
+	kit.pause = coroutine.yield
+
 	-- Emprise d'un lieu : rien autour qui la gêne, et pas de roche à lave là où l'on dégage de l'air (de y0 à y1)
 	function kit.is_clear(minp, maxp, y0, y1)
 		for _, x in ipairs({ minp.x, maxp.x }) do for _, z in ipairs({ minp.z, maxp.z }) do
@@ -34,7 +39,10 @@ return function(dir, regions, cave, lakes, terraces, base)
 				return false
 			end
 		end end
-		return #lakes.list(minp, maxp) == 0 and #terraces.list(minp, maxp) == 0
+		kit.pause()
+		if #lakes.list(minp, maxp) > 0 then return false end
+		kit.pause()
+		return #terraces.list(minp, maxp) == 0
 	end
 
 	local function overlaps(a, list)
@@ -64,13 +72,10 @@ return function(dir, regions, cave, lakes, terraces, base)
 		return owner == cell and edge > 40
 	end
 
-	-- Petites structures d'une région : deux ou trois, toutes différentes
-	function M.sites(cell)
-		if cell.sites then return cell.sites end
-		local list = {}
-		cell.sites = list
+	-- Petites structures d'une région : deux ou trois, toutes différentes. La recherche s'interrompt de temps en temps :
+	-- M.prepare l'avance par tranches, M.sites la termine d'une traite. Le résultat est le même.
+	local function search(cell, list)
 		local choices = small[cell.biome]
-		if not choices then return list end
 		local low, high = regions:stage_bounds(cell.stage)
 		local salt = 700000 + cell.stage * 100000
 		local first = floor(regions:hash(salt, cell.cx, cell.cz) * #choices)
@@ -78,24 +83,43 @@ return function(dir, regions, cave, lakes, terraces, base)
 		for i = 0, #choices - 1 do
 			if #list >= wanted then break end
 			local name = choices[(first + i) % #choices + 1]
+			local x, y, z
 			for try = 1, kinds[name].tries or TRIES do
-				local function rnd(k) return regions:hash(salt + 10 + (i * 1000 + try) * 16 + k, cell.cx, cell.cz) end
-				local x = floor(cell.x + (rnd(1) - 0.5) * 2 * SPREAD * regions.size)
-				local z = floor(cell.z + (rnd(2) - 0.5) * 2 * SPREAD * regions.size)
-				local y = floor(low + 40 + rnd(3) * (high - low - 80))
+				local function rnd(k) return regions:hash(salt + 10 + (i * 10000 + try) * 16 + k, cell.cx, cell.cz) end
+				x = floor(cell.x + (rnd(1) - 0.5) * 2 * SPREAD * regions.size)
+				z = floor(cell.z + (rnd(2) - 0.5) * 2 * SPREAD * regions.size)
+				y = floor(low + 40 + rnd(3) * (high - low - 80))
 				-- le tri gratuit d'abord : lire la caverne coûte bien plus cher
 				local site = belongs({ x = x, z = z }, cell) and near_biome(x, z, cell) and kinds[name].fit(x, y, z, rnd)
 				if site and belongs(site, cell) and site.y > low + 20 and site.y < high - 30 and not overlaps(site, list) then
 					site.kind, site.cell, site.seed = name, cell, floor(rnd(15) * 1000000)
-					site.minp = site.minp or { x = site.x - HALF, y = site.y - 8, z = site.z - HALF }
-					site.maxp = site.maxp or { x = site.x + HALF, y = site.y + 18, z = site.z + HALF }
 					site.key = name .. ":" .. site.x .. "," .. site.y .. "," .. site.z
 					list[#list + 1] = site
 					break
 				end
+				if try % SLICE == 0 then coroutine.yield() end
 			end
 		end
-		return list
+	end
+
+	-- Avance la recherche d'une tranche (quelques millisecondes). Vrai quand elle est finie.
+	function M.prepare(cell)
+		if cell.sites then return true end
+		if not small[cell.biome] then cell.sites = {} return true end
+		if not cell.search then
+			cell.found = {}
+			cell.search = coroutine.create(search)
+		end
+		local ok, err = coroutine.resume(cell.search, cell, cell.found)
+		if not ok then error(err) end
+		if coroutine.status(cell.search) ~= "dead" then return false end
+		cell.sites, cell.search, cell.found = cell.found, nil, nil
+		return true
+	end
+
+	function M.sites(cell)
+		while not M.prepare(cell) do end -- luacheck: ignore 542
+		return cell.sites
 	end
 
 	-- Lieux qui touchent une zone
@@ -204,6 +228,20 @@ return function(dir, regions, cave, lakes, terraces, base)
 
 	function M.live(players)
 		for _, kind in pairs(kinds) do if kind.live then kind.live(players) end end
+		-- Chercher à l'avance les lieux des régions voisines : sinon le premier chunk qui les touche attendrait
+		players.register_watcher(function(_, state)
+			if not state.pos or not state.biome then return end
+			local size, stage = regions.size, regions:stage_at(state.pos.x, state.pos.y, state.pos.z)
+			local cx, cz = floor(state.pos.x / size), floor(state.pos.z / size)
+			local stop = core.get_us_time() + BUDGET
+			for i = cx - 1, cx + 1 do for j = cz - 1, cz + 1 do
+				local cell = regions:cell(stage, i, j)
+				while not cell.sites do
+					if core.get_us_time() > stop then return end
+					M.prepare(cell)
+				end
+			end end
+		end)
 	end
 
 	-- Points de vue pour tools/apercu.sh

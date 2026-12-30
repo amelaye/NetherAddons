@@ -9,20 +9,21 @@ return function(kit)
 	local M = { biome = "sulfur" }
 
 	-- On vise un lac, pas un point : beaucoup d'essais, chacun presque gratuit
-	M.tries = 800
+	M.tries = 1600
 	local function suits(l)
 		return l.biome == "sulfur" and math.min(l.rx, l.rz) >= 6.5 and cave.is_air(l.x, l.level + DECK + 8, l.z)
 			and cave.is_air(l.x + 5, l.level + DECK + 5, l.z) and cave.is_air(l.x - 5, l.level + DECK + 5, l.z)
 	end
 
 	function M.fit(x, y, z, rnd)
-		local best = lakes.pick(x, y, z, suits)
+		local best = lakes.pick(x, y, z, suits, kit.pause)
 		if not best then return nil end
 		-- la passerelle part du côté où la rive est la plus proche ; elle est en +x dans le plan
 		local along_x = best.rx <= best.rz
 		local turn = (along_x and 0 or 1) + (rnd(5) < 0.5 and 2 or 0)
 		local minp = { x = best.x - 19, y = best.level - 6, z = best.z - 19 }
 		local maxp = { x = best.x + 19, y = best.level + 16, z = best.z + 19 }
+		kit.pause()
 		if #terraces.list(minp, maxp) > 0 then return nil end
 		return { x = best.x, y = best.level, z = best.z, turn = turn, minp = minp, maxp = maxp,
 			bank = floor((along_x and best.rx or best.rz) + 3) }

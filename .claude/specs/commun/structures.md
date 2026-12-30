@@ -28,7 +28,7 @@ Ce qu'on retient des inspirations : de **YUNG's Better Dungeons**, des donjons �
 \* Part des régions où l'emprise tient sans toucher au manteau de lave. Simulation du bruit de caverne du mod `nether`, 90 essais par taille : ordre de grandeur, à confirmer en jeu.
 \*\* Dans la zone atteinte par les portails.
 
-Les petites structures : deux ou trois visées par région, au plus 38 × 24 × 38, sans boss. Mesuré sur 43 régions de marais : 1,8 en moyenne, la place manque parfois. Deux lieux sont toujours à 70 nœuds l'un de l'autre au moins.
+Les petites structures : deux ou trois visées par région, au plus 38 × 24 × 38, sans boss. Mesuré sur 43 régions de marais : 2,2 en moyenne, 86 % des régions en ont deux ou trois. Deux lieux sont toujours à 70 nœuds l'un de l'autre au moins.
 
 ## Les merveilles
 Des lieux moyens, sans boss, faits pour être contemplés, joués ou réparés. Une région qui n'a pas reçu de grand site peut recevoir la merveille de son biome.

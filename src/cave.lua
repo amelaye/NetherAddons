@@ -3,7 +3,12 @@
 local M = {}
 local cave = nether.mapgen
 
-function M.noise(x, y, z) return cave.get_cave_perlin_at({ x = x, y = y, z = z }) end
+-- Toujours la même table : ces lectures se comptent par milliers, en créer une à chaque fois coûte autant que le bruit
+local spot = { x = 0, y = 0, z = 0 }
+function M.noise(x, y, z)
+	spot.x, spot.y, spot.z = x, y, z
+	return cave.get_cave_perlin_at(spot)
+end
 
 function M.is_air(x, y, z) return M.noise(x, y, z) > cave.TCAVE + cave.get_mapgenblend_adjustments(y) end
 
