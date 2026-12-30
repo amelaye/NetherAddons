@@ -81,4 +81,73 @@ return function(S)
 			return itemstack
 		end })
 	core.register_on_leaveplayer(function(player) ready[player:get_player_name()] = nil end)
+
+	-- Recharge commune aux deux trophées de L'Inachevé
+	local function waits(player, tool, seconds)
+		local key, now = player:get_player_name() .. tool, core.get_us_time() / 1000000
+		if (ready[key] or 0) > now then
+			core.chat_send_player(player:get_player_name(), S("Encore @1 s.", math.ceil(ready[key] - now)))
+			return true
+		end
+		ready[key] = now + seconds
+		return false
+	end
+
+	-- POING INACHEVÉ (vaincu) : un coup au sol qui repousse tout à cinq blocs
+	core.register_tool("netheraddons:unfinished_fist", {
+		description = S("Poing inachevé") .. "\n" .. S("Frappe le sol : repousse tout à cinq blocs"),
+		inventory_image = "netheraddons_unfinished_fist.png", range = 0,
+		on_use = function(stack, player)
+			if waits(player, "fist", 6) then return stack end
+			local pos, name = player:get_pos(), player:get_player_name()
+			core.sound_play("netheraddons_seal", { pos = pos, gain = 1, pitch = 1.1, max_hear_distance = 32 }, true)
+			core.add_particlespawner({ amount = 90, time = 0.15, minpos = vector.offset(pos, -1, 0, -1),
+				maxpos = vector.offset(pos, 1, 0.3, 1), minvel = { x = -8, y = 0, z = -8 }, maxvel = { x = 8, y = 3, z = 8 },
+				minexptime = 0.3, maxexptime = 0.7, minsize = 2, maxsize = 6, texture = "netheraddons_smoke.png" })
+			for _, obj in ipairs(core.get_objects_inside_radius(pos, 5)) do
+				if obj ~= player and touches(obj, name) then
+					local out = vector.direction(pos, obj:get_pos())
+					local push = { x = out.x * 13, y = 6, z = out.z * 13 }
+					if obj:is_player() then obj:add_velocity(push) else
+						obj:set_velocity(push)
+						local entity = obj:get_luaentity()
+						if entity then entity.pause_timer = 0.7 end
+					end
+				end
+			end
+			return stack
+		end })
+
+	-- MAIN TENDUE (apaisé) : huit secondes d'un pont d'os, douze blocs devant soi
+	local BRIDGE = "netheraddons:ghost_bone"
+	core.register_node(BRIDGE, { description = S("Pont d'os"), tiles = { { name = "netheraddons_bone_polished.png" } },
+		paramtype = "light", light_source = 6, diggable = false, drop = "", is_ground_content = false,
+		groups = { not_in_creative_inventory = 1 }, on_construct = function(pos) core.get_node_timer(pos):start(8) end,
+		on_timer = function(pos) core.remove_node(pos) end })
+	core.register_lbm({ name = "netheraddons:lost_bridges", label = "Ponts d'os oubliés", nodenames = { BRIDGE },
+		run_at_every_load = true, action = function(pos)
+			if not core.get_node_timer(pos):is_started() then core.get_node_timer(pos):start(1) end
+		end })
+	core.register_tool("netheraddons:open_hand", {
+		description = S("Main tendue") .. "\n" .. S("Un pont d'os de douze blocs, pendant huit secondes"),
+		inventory_image = "netheraddons_open_hand.png", range = 0,
+		on_use = function(stack, player)
+			if waits(player, "hand", 12) then return stack end
+			local pos, yaw, name = player:get_pos(), player:get_look_horizontal(), player:get_player_name()
+			local dx, dz = -math.sin(yaw), math.cos(yaw)
+			local y = math.floor(pos.y - 0.4)
+			for i = 0, 12 do
+				core.after(i * 0.06, function()
+					local cells = {}
+					for side = -1, 1 do
+						local p = vector.round(vector.new(pos.x + dx * i - dz * side * 0.9, y, pos.z + dz * i + dx * side * 0.9))
+						if core.get_node(p).name == "air" and not core.is_protected(p, name) then cells[#cells + 1] = p end
+					end
+					core.bulk_set_node(cells, { name = BRIDGE })
+					for _, p in ipairs(cells) do core.get_node_timer(p):start(8) end
+				end)
+			end
+			core.sound_play("netheraddons_bone_note", { pos = pos, gain = 1, pitch = 0.7, max_hear_distance = 24 }, true)
+			return stack
+		end })
 end

@@ -32,7 +32,8 @@ local TUBES = {
 return function(kit)
 	local S, cave, regions = kit.S, kit.cave, kit.regions
 	local M = { biome = "sulfur", big = true, chance = 0.5, half = 40, apart = 95, tries = 3000, ARENA = ARENA,
-		TUBES = TUBES }
+		TUBES = TUBES,
+		skin = "netheraddons:sulfur_rock", fill = "netheraddons:travertine" }
 
 	function M.fit(x, top, z, rnd)
 		-- la plupart des points tombent dans la roche : une seule lecture les écarte
@@ -519,14 +520,6 @@ return function(kit)
 	end
 
 	-- En jeu ----------------------------------------------------------------------------------------------------------
-	local function local_pos(site, pos) -- inverse de kit.world
-		local dx, dz = pos.x - site.x, pos.z - site.z
-		if site.turn == 1 then dx, dz = -dz, dx elseif site.turn == 2 then dx, dz = -dx, -dz
-		elseif site.turn == 3 then dx, dz = dz, -dx end
-		return dx, pos.y - site.y, dz
-	end
-	M.local_pos = local_pos
-
 	-- Dans la Grande Fiole ? `shell` : paroi comprise
 	function M.in_arena(site, pos, shell)
 		local dx, dy, dz = pos.x - site.x, pos.y - site.y - ARENA.y, pos.z - site.z

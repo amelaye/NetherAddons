@@ -193,14 +193,29 @@ core.after(0, function()
 		local found = {}
 		for i = -4, 4 do for j = -4, 4 do
 			for _, s in ipairs(na.structures.sites(regions:cell(1, cell.cx + i, cell.cz + j))) do
-				if not found[s.kind] then
+				if not found[s.kind] and s.cell.biome == "sulfur" then
 					found[s.kind] = true
 					place_jobs[#place_jobs + 1] = { name = s.kind, minp = s.minp, maxp = s.maxp }
 				end
 			end
 		end end
+		-- et ceux des Titans, avec un grand ossement
+		local grave = regions:find_nearest("titans", 0, 0, 8)
+		local found_titans = {}
+		for i = -4, 4 do for j = -4, 4 do
+			for _, s in ipairs(na.structures.sites(regions:cell(grave.stage, grave.cx + i, grave.cz + j))) do
+				if not found_titans[s.kind] and s.cell.biome == "titans" then
+					found_titans[s.kind] = true
+					place_jobs[#place_jobs + 1] = { name = s.kind, minp = s.minp, maxp = s.maxp }
+				end
+			end
+		end end
+		local glow, ghigh = regions:stage_bounds(grave.stage)
+		local relic = na.relics.list(vector.new(grave.x - 150, glow, grave.z - 150),
+			vector.new(grave.x + 150, ghigh, grave.z + 150))[1]
+		if relic then place_jobs[#place_jobs + 1] = { name = "relic", minp = relic.minp, maxp = relic.maxp } end
 		table.sort(place_jobs, function(a, b) return (a.name < b.name) == (order > 0) end)
-		check(#place_jobs == 5, "terrasses, trois petites structures et l'Alambic trouvés : " .. #place_jobs)
+		check(#place_jobs == 10, "terrasses, ossement, six petits lieux et deux grands sites trouvés : " .. #place_jobs)
 	end
 	local function next_place(done)
 		local job = table.remove(place_jobs)

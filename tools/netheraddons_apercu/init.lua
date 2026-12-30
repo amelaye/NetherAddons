@@ -1,6 +1,6 @@
 -- Génère quelques lieux et écrit leurs blocs, pour tools/apercu.lua.
 -- na_apercu_only : vues voulues, séparées par des virgules.
-local W, H = 112, 72
+local W, H = 122, 72
 local describe = dofile(core.get_modpath("netheraddons_apercu") .. "/shapes.lua")
 local na = netheraddons
 
@@ -47,7 +47,6 @@ local function extract(file, minp, head)
 end
 
 -- Vues : chacune renvoie le centre de l'extrait (à 20 blocs du bas) et les indications de caméra --------------------
-local MARSH_FOG = { 178, 138, 40, 60, 0.12 }
 
 local function biome_cell(biome)
 	local cell = na.regions:find_nearest(biome, 0, 0, 8)
@@ -79,9 +78,26 @@ local function lake(biome)
 	return vector.new(best.x, best.level + 1, best.z), { lake = { math.floor(best.rx), math.floor(best.rz) } }
 end
 
+-- Le plus proche grand ossement d'une sorte (numéro dans src/biomes/titans/bones.lua)
+local function relic(kind)
+	local cell, low, high = biome_cell("titans")
+	for _, r in ipairs(na.relics.list(around(cell, low, high, 200))) do
+		if r.kind == kind then
+			-- de face : +z dans le repère de l'os
+			local face = ({ [0] = math.pi / 2, 0, -math.pi / 2, math.pi })[r.turn]
+			local size = r.reach
+			return vector.new(r.x, r.y, r.z), { orbit = { x = W / 2 + 0.5, y = 20 + size * 0.7, z = W / 2 + 0.5,
+				reach = { size * 1.6, size * 2, size * 2.4 }, up = { 0, 4, 8 }, wide = 0.5, from = face + 0.5 } }
+		end
+	end
+end
+
 local views = {
 	sulfur = function() return lake("sulfur") end, sulfur2 = function() return cavern("sulfur") end,
-	titans = function() return cavern("titans") end, obsidian = function() return cavern("obsidian") end,
+	titans = function() return cavern("titans") end,
+	titans2 = function() return relic(1) end, titans3 = function() return relic(6) end,
+		titans4 = function() return relic(3) end,
+	titans5 = function() return relic(2) end, obsidian = function() return cavern("obsidian") end,
 	mechanical = function() return cavern("mechanical") end, entrails = function() return lake("entrails") end,
 	abyss = function() return lake("abyss") end, abyss2 = function() return cavern("abyss") end,
 	terraces = function()
@@ -100,6 +116,12 @@ local views = {
 
 -- Créatures : une scène dégagée dans une caverne. { nom, x, z, lacet en degrés, image de l'animation, peau }
 local TROUPES = {
+	bestiaire = { { "skull_bearer", -4, -1, 215, 10 }, { "marrow_cruncher", -1.6, -2.4, 160, 36 }, { "bell_spine", 0.4,
+		0.5, 190, 60 },
+		{ "gravedigger", 3, 0.5, 205, 1 } },
+	acheve = { { "unfinished", 0, 5.5, 180, 70 }, { "unfinished_arm", -3.6, 5, 195, 8 }, { "unfinished_arm", 3.6, 5, 165,
+		62 } },
+	acheve2 = { { "unfinished", 0, 5.5, 180, 235 }, { "shade_slug", -3, 0, 200, 10 } },
 	boss = { { "lady_vitriol", -3.4, 3.5, 215, 70, "lady_vitriol_green" },
 		{ "lady_vitriol", 3.6, 4, 140, 150, "lady_vitriol_red" },
 		{ "shade_slug", 0, -2.5, 200, 10 } },
@@ -119,7 +141,7 @@ for name, troupe in pairs(TROUPES) do
 				x = W / 2 + 0.5 + t[2], y = 21, z = W / 2 + 0.5 + t[3], yaw = math.rad(t[4]), frame = t[5], glow = 6,
 				alpha = t[1] == "gall_wraith" and 0.6 or nil }
 		end
-		return (cavern("sulfur")), { entities = entities, zoom = 0.68, fog = { 178, 138, 40, 150, 0.2 },
+		return (cavern("sulfur")), { entities = entities, zoom = 0.68,
 			camera = { x = W / 2 + 0.5, y = 23.9, z = W / 2 - 7.5, yaw = math.pi / 2, pitch = -0.17 },
 			prepare = function(minp)
 				local c = vector.offset(minp, W / 2, 20, W / 2)
@@ -134,13 +156,43 @@ for name, troupe in pairs(TROUPES) do
 	end
 end
 
+-- Ossements seuls, sur une scène dégagée : { sorte, x, z, graine }
+views.osteo = function()
+	return (cavern("titans")), { zoom = 0.9,
+		camera = { x = W / 2 + 0.5, y = 36, z = W / 2 + 54, yaw = -math.pi / 2, pitch = -0.2 },
+		prepare = function(minp)
+			local c = vector.offset(minp, W / 2, 20, W / 2)
+			local vm = core.get_voxel_manip(vector.offset(minp, 2, 14, 2), vector.offset(minp, W - 3, H - 3, W - 3))
+			local e0, e1 = vm:get_emerged_area()
+			local area, data = VoxelArea:new({ MinEdge = e0, MaxEdge = e1 }), vm:get_data()
+			local air, dust = core.get_content_id("air"), core.get_content_id("netheraddons:bone_dust")
+			local lamp = core.get_content_id("netheraddons:marrow_lamp")
+			for i in area:iterp(vector.offset(minp, 2, 14, 2), vector.offset(minp, W - 3, H - 3, W - 3)) do
+				local p = area:position(i)
+				data[i] = p.y == c.y and p.x % 9 == 0 and p.z % 9 == 0 and lamp or p.y <= c.y and dust or p.y > minp.y + H - 6
+					and p.x % 5 == 0 and p.z % 5 == 0 and lamp or air
+			end
+			for _, o in ipairs({ { 1, -34, 0, 11 }, { 6, 2, -14, 5 }, { 5, 22, 8, 8 }, { 4, 34, 18, 3 }, { 3, 38, -10, 2 },
+				{ 2, -12, 14, 4 }, { 3, 2, 22, 9 } }) do
+				local r = { x = c.x + o[2], y = c.y, z = c.z + o[3], turn = 0, seed = o[4], biome = "titans", kind = o[1] }
+				for _, q in ipairs(na.relics.plan(r).cells) do
+					if area:containsp(q) then data[area:indexp(q)] = q[4] end
+				end
+			end
+			vm:set_data(data)
+			vm:set_lighting({ day = 0, night = 0 })
+			vm:calc_lighting()
+			vm:write_to_map()
+		end }
+end
+
 -- Petites structures : la plus proche de chaque sorte, dehors puis dedans
-for _, kind in ipairs({ "baths", "caravan", "maw", "alembic" }) do
+for _, kind in ipairs({ "baths", "caravan", "maw", "alembic", "orchestra", "chalet", "knucklebones", "nave" }) do
 	local function find()
 		local best, best_d
-		local home = na.regions:find_nearest("sulfur", 0, 0, 8)
+		local home = na.regions:find_nearest(na.structures.kinds[kind].biome, 0, 0, 8)
 		for i = -3, 3 do for j = -3, 3 do
-			for _, s in ipairs(na.structures.sites(na.regions:cell(1, home.cx + i, home.cz + j))) do
+			for _, s in ipairs(na.structures.sites(na.regions:cell(home.stage, home.cx + i, home.cz + j))) do
 				local d = (s.x - home.x) ^ 2 + (s.z - home.z) ^ 2
 				if s.kind == kind and (not best or d < best_d) then best, best_d = s, d end
 			end
@@ -148,30 +200,12 @@ for _, kind in ipairs({ "baths", "caravan", "maw", "alembic" }) do
 		return best
 	end
 	for suffix, where in pairs({ [""] = "outside", ["2"] = "inside", nave = "nave", dorm = "dorm", herbs = "herbs",
-		spire = "spire", garden = "garden", combat = "combat" }) do
+		spire = "spire", garden = "garden", combat = "combat",
+		lantern = "lantern", crypt = "crypt", head = "head" }) do
 		views[kind .. suffix] = function()
 			local s = find()
 			if not s then return nil end
 			local head = na.structures.preview(s, where, W)
-			if na.structures.kinds[kind].big then head.fog = { 178, 138, 40, na.ambiance.moods.sulfur.open, 0.12 } end
-			if where == "combat" then
-				-- deuxième phase : verre ambré, acide monté, la Dame qui annonce une charge
-				local p = na.structures.world(s, -2, 7.5, -3)
-				head.entities = { { mesh = "netheraddons_lady_vitriol.b3d", textures = { "netheraddons_lady_vitriol_red.png" },
-					frame = 150,
-					x = p.x - s.x + W / 2 + 0.5, y = 26.5, z = p.z - s.z + W / 2 + 0.5, yaw = math.rad(225) + s.turn * math.pi / -2,
-					glow = 9 } }
-				head.prepare = function()
-					local arena = na.structures.kinds.alembic
-					for _, c in ipairs(na.structures.plan(s).cells) do
-						if c.what == "glass" and arena.in_arena(s, c, true) then
-							core.swap_node(c, { name = "netheraddons:amber_glass" })
-						elseif c.what == "arena" and c[6] == "air" and c.y > s.y + 2 and c.y <= s.y + 6 then
-							core.swap_node(c, { name = "netheraddons:acid_source" })
-						end
-					end
-				end
-			end
 			return vector.new(s.x, s.y, s.z), head
 		end
 	end
@@ -201,7 +235,6 @@ core.after(0, function()
 			core.log("action", "[apercu] " .. name .. " : aucun lieu trouvé")
 			return core.after(0, next_view)
 		end
-		if na.regions:locate(center.x, center.y, center.z).biome == "sulfur" then head.fog = head.fog or MARSH_FOG end
 		local minp = vector.offset(center, -W / 2, -20, -W / 2)
 		core.emerge_area(minp, vector.offset(minp, W - 1, H - 1, W - 1), function(_, _, remaining)
 			if remaining > 0 then return end

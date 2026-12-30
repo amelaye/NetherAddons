@@ -63,6 +63,48 @@ end
 
 M.snd, M.groups, M.terrain, M.liquid = snd, groups, terrain, liquid
 
+-- Bloc taillé, avec dalle, escalier et angles. titles : bloc, escalier, dalle, angle rentrant, angle sortant (traduits)
+function M.family(_, name, recipe_from, titles, sound, group)
+	local full, tile = "netheraddons:" .. name, "netheraddons_" .. name .. ".png"
+	core.register_node(full, { description = titles[1], tiles = { { name = tile } }, is_ground_content = false,
+		groups = table.copy(group), sounds = snd[sound] })
+	stairs.register_stair_and_slab("netheraddons_" .. name, full, group, { tile }, titles[2], titles[3], snd[sound], true,
+		titles[4], titles[5])
+	core.register_craft({ output = full .. " 4",
+		recipe = { { recipe_from, recipe_from }, { recipe_from, recipe_from } } })
+end
+
+-- Nid : quelques vagues quand un joueur approche, puis il s'éteint. On peut le détruire.
+function M.nest(_, name, titles, waves, drop)
+	local alive, spent = "netheraddons:" .. name, "netheraddons:" .. name .. "_spent"
+	local group = { choppy = 2, crumbly = 2, not_in_creative_inventory = 1 }
+	core.register_node(alive, { description = titles[1], tiles = { { name = "netheraddons_" .. name .. ".png" } },
+		paramtype = "light", light_source = 4, groups = table.copy(group), drop = drop, sounds = snd.dirt,
+			is_ground_content = false,
+		on_construct = function(pos) core.get_node_timer(pos):start(3) end,
+		on_timer = function(pos)
+			local near = false
+			for _, obj in ipairs(core.get_objects_inside_radius(pos, 7)) do near = near or obj:is_player() end
+			if not near then return true end
+			local meta = core.get_meta(pos)
+			local wave = meta:get_int("wave") + 1
+			meta:set_int("wave", wave)
+			local spot = core.find_node_near(pos, 2, { "air" })
+			-- follower : une créature de nid n'en amène pas d'autres
+			if spot and waves[wave] then core.add_entity(spot, waves[wave], core.serialize({ follower = true })) end
+			core.sound_play("netheraddons_squish", { pos = pos, gain = 1, max_hear_distance = 16 }, true)
+			if wave >= #waves then core.set_node(pos, { name = spent }) return false end
+			core.get_node_timer(pos):start(20)
+			return false
+		end })
+	core.register_node(spent, { description = titles[2], tiles = { { name = "netheraddons_" .. name .. "_spent.png" } },
+		groups = table.copy(group), drop = drop, sounds = snd.dirt, is_ground_content = false })
+	core.register_lbm({ name = alive .. "s", label = name, nodenames = { alive }, run_at_every_load = true,
+		action = function(pos)
+			if not core.get_node_timer(pos):is_started() then core.get_node_timer(pos):start(3) end
+		end })
+end
+
 local sludge = liquid("radioactive_sludge", S("Boue radioactive"), S("Boue radioactive qui coule"),
 	{ light = 11, viscosity = 5, damage = 1, length = 4.8, color = { a = 210, r = 90, g = 140, b = 10 } })
 local toxic = liquid("toxic_pool", S("Eau toxique"), S("Eau toxique qui coule"),

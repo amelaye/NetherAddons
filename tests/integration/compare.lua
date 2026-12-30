@@ -11,7 +11,8 @@ end
 local bad = 0
 for _, biome in ipairs({ "classic", "sulfur", "titans", "obsidian", "mechanical", "entrails", "abyss",
 	"lac_sulfur", "lac_entrails", "lac_abyss", "lieu_terraces", "lieu_baths", "lieu_caravan", "lieu_maw",
-		"lieu_alembic" }) do
+		"lieu_alembic", "lieu_orchestra", "lieu_chalet",
+		"lieu_knucklebones", "lieu_nave", "lieu_relic" }) do
 	local a, b = read(arg[1] .. "/zone_" .. biome), read(arg[2] .. "/zone_" .. biome)
 	local ours, base = 0, 0
 	for i = 1, math.max(#a, #b) do

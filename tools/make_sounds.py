@@ -160,13 +160,79 @@ def lady(s):
     return (throat + 0.8 * s.scatter(d, lambda: s.blob(s.r.uniform(90, 300), 0.12), 40)) * s.env(d, 0.25, 0.9) + glass, 0.85
 
 
-SOUNDS = [geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal, lady]
+def bone_clack(s):
+    d = 0.3
+    t = s.t(d)
+    return (s.tone(d, 840, (1, 0.4)) + 0.7 * s.tone(d, 1310)) * np.exp(-t * 42) + 0.5 * s.noise(d, 700, 4200) * np.exp(-t * 90), 0.6
+
+
+def bone_wind(s):
+    """Le vent dans les os : trois souffles accordés, très lents."""
+    d = 6
+    t = s.t(d)
+    out = 0.3 * s.noise(d, 120, 700)
+    for f, ph in ((147, 0), (220, 1.7), (294, 3.1)):
+        out = out + 0.3 * s.tone(d, f * (1 + 0.006 * np.sin(2 * np.pi * 0.7 * t + ph)), (1, 0.2)) * np.maximum(0, np.sin(2 * np.pi * t / d * 1.5 + ph)) ** 2
+    return out * s.env(d, 1.8, 2.4), 0.5
+
+
+def bone_note(s):
+    """La 440 à hauteur 1 : une côte frappée, comme un grand marimba."""
+    d = 1.6
+    t = s.t(d)
+    return s.tone(d, 440) * np.exp(-t * 4) + 0.35 * s.tone(d, 1754) * np.exp(-t * 13) + 0.3 * s.noise(d, 900, 4000) * np.exp(-t * 120), 0.75
+
+
+def great_bell(s):
+    d = 5
+    t = s.t(d)
+    out = sum(a * s.tone(d, f) * np.exp(-t * k) for f, a, k in ((82, 1, 0.5), (164, 0.8, 0.8), (196, 0.6, 1), (246, 0.5, 1.3), (330, 0.4, 1.8), (492, 0.25, 2.6)))
+    return out * np.minimum(1, t / 0.004) * s.env(d, 0.004, 1), 0.85
+
+
+def small_bell(s):
+    d = 1.4
+    t = s.t(d)
+    hits = sum(np.where(t > at, np.exp(-(t - at) * 7) * (np.sin(2 * np.pi * 620 * (t - at)) + 0.5 * np.sin(2 * np.pi * 1505 * (t - at))), 0) for at in (0, 0.22, 0.44))
+    return hits, 0.65
+
+
+def growl(s):
+    d = 1.1
+    t = s.t(d)
+    return (s.tone(d, 74 + 12 * np.sin(2 * np.pi * 1.3 * t), (1, 0.8, 0.6, 0.5, 0.3)) * (0.6 + 0.4 * np.sin(2 * np.pi * 24 * t)) + 0.4 * s.noise(d, 150, 900)) * s.env(d, 0.12, 0.5), 0.6
+
+
+def chitter(s):
+    return s.scatter(0.8, lambda: s.noise(0.025, 1800, 6000) * np.exp(-s.t(0.025) * 160), 22), 0.5
+
+
+def shovel(s):
+    d = 0.8
+    t = s.t(d)
+    return s.noise(d, 300, 2600) * np.exp(-t * 6) * np.minimum(1, t / 0.08) + 0.6 * s.noise(d, 90, 400) * np.exp(-t * 14), 0.55
+
+
+def titan(s):
+    """La voix de L'Inachevé : un souffle de caverne, des os qui grincent."""
+    d = 3
+    t = s.t(d)
+    f = 48 + 16 * np.sin(np.pi * t / d)
+    voice = s.tone(d, f, (1, 0.9, 0.7, 0.5, 0.4, 0.3)) * (0.7 + 0.3 * np.sin(2 * np.pi * 8 * t))
+    return (voice + 0.7 * s.noise(d, 60, 420) + 0.35 * s.scatter(d, lambda: s.noise(0.05, 500, 2200) * np.exp(-s.t(0.05) * 70), 26)) * s.env(d, 0.4, 1.2), 0.85
+
+
+SOUNDS = [geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal, lady,
+          bone_clack, bone_wind, bone_note, great_bell, small_bell, growl, chitter, shovel, titan]
 
 
 def main():
     os.makedirs(os.path.join(ROOT, "sounds"), exist_ok=True)
+    only = sys.argv[1:]  # quelques noms : seulement ceux-là, les autres fichiers restent intacts
     for make in SOUNDS:
         name = make.__name__
+        if only and name not in only:
+            continue
         data, level = make(Synth(name))
         fade = min(len(data) // 2, int(0.01 * RATE))
         data[-fade:] *= np.linspace(1, 0, fade)

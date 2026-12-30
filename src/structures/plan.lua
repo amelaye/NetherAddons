@@ -16,6 +16,14 @@ return function(regions)
 		return vector.new(site.x + wx, site.y + y, site.z + wz)
 	end
 
+	-- Inverse de Plan.world
+	function Plan.unworld(site, pos)
+		local dx, dz = pos.x - site.x, pos.z - site.z
+		if site.turn == 1 then dx, dz = -dz, dx elseif site.turn == 2 then dx, dz = -dx, -dz
+		elseif site.turn == 3 then dx, dz = dz, -dx end
+		return dx, pos.y - site.y, dz
+	end
+
 	function Plan.new(site)
 		return setmetatable({ site = site, blocks = {}, chests = {}, cells = {}, constructs = {} }, Plan)
 	end

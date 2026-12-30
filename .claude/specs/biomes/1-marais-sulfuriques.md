@@ -14,7 +14,7 @@
 
 | Élément | Contenu |
 |---|---|
-| Ambiance | Brouillard jaune d'or, vue 60 nœuds, clapotis et sifflements |
+| Ambiance | Pas de brume, on voit loin. Clapotis et sifflements |
 | Roche, sol | `sulfur_rock`, `sulfur_mud` (ralentit), lits de `vermilion_rock` et de `travertine`, étendues de `pumice`, plaques de `sulfur_crust`, filons de `sulfur_geode` |
 | Lumière | `bile_lantern`, champignon-lampion ambré |
 | Liquide | `acid_source` : 2 PV/s, lacs de 12 à 30 nœuds, profonds de 1 à 4, berges de travertin et îlots |
@@ -46,7 +46,7 @@ Tirage 50 %, place trouvée dans 70 % des cas : 9 sites mesurés dans 26 région
 
 **L'idée :** une cathédrale-distillerie suspendue à l'envers au-dessus d'un lac d'acide. On la descend, et le lac monte.
 
-**Silhouette :** cinq fioles de verre géantes pendues à des chaînes, reliées par des serpentins de cuivre, qui luisent comme de l'ambre dans la brume.
+**Silhouette :** cinq fioles de verre géantes pendues à des chaînes, reliées par des serpentins de cuivre, qui luisent comme de l'ambre dans le noir.
 
 ```
   ═══╤═══════╤═══════╤═══   voûte de travertin
@@ -61,7 +61,7 @@ Tirage 50 %, place trouvée dans 70 % des cas : 9 sites mesurés dans 26 région
   ≈≈≈≈≈≈≈≈≈≈≈▼≈≈≈≈≈≈≈≈≈≈≈   lac d'acide
 ```
 
-- **Approche :** le lac est une cuvette de travertin posée sur le sol, aux flancs en gradins. Au bord, un piton de trois corniches, un geyser sur chacune, mène au Clocher ; une chaîne permet aussi d'y grimper. Près du site, la brume s'écarte (vue 130 nœuds).
+- **Approche :** le lac est une cuvette de travertin posée sur le sol, aux flancs en gradins. Au bord, un piton de trois corniches, un geyser sur chacune, mène au Clocher ; une chaîne permet aussi d'y grimper.
 - **Parcours :** Clocher, Nef, Herbier, Dortoir, Grande Fiole. Trois vannes (rouge, jaune, verte) : chacune fait fondre le sirop figé d'un serpentin, qui devient un toboggan. Trois variantes par salle.
 - **Retournement :** la troisième vanne éclaircit le verre fumé de la Grande Fiole. On voit enfin la chose qui dormait au fond.
 - **Réveil :** tremper deux fois les lèvres dans la coupe de dégustation. Rien d'autre ne la réveille.
@@ -91,9 +91,9 @@ Une immense limace nacrée portant sur le dos un alambic de verre. La couleur du
   ≈≈≈≈ vasques ≈≈≈≈
 ```
 
-- **Au loin :** de grandes notes graves dans le brouillard, sans ordre. On les prend pour une créature.
+- **Au loin :** de grandes notes graves, sans ordre. On les prend pour une créature.
 - **Le jeu :** chaque dalle du clavier déclenche son geyser. On joue donc avec les pieds, à plusieurs si on veut des accords.
-- **Surprise :** la partition est gravée dans la mosaïque des Bains de l'Oubli. La jouer fait souffler tous les tuyaux ensemble, et la brume du marais **se lève pendant cinq minutes** pour tous les joueurs proches.
+- **Surprise :** la partition est gravée dans la mosaïque des Bains de l'Oubli. La jouer fait souffler tous les tuyaux ensemble, et tous les geysers du marais **jaillissent en cadence pendant cinq minutes**.
 - **Butin :** un petit orgue de table, qui joue vraiment.
 
 ## Petites structures

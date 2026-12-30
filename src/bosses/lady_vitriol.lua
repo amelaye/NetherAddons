@@ -501,7 +501,8 @@ return function(S, engine, structures, gas)
 				if c.what ~= "arena" or here == c[6] then return nil end
 				-- l'arène était libre depuis la victoire : ce qu'un joueur y a bâti reste, sauf sur la coupe, l'écoutille et les
 				-- vannes, et jamais au prix d'un inventaire
-				local ours = here == "air" or here:find("^netheraddons:") or here:find("^stairs:.*netheraddons")
+				local ours = here == "air" or here:find("^netheraddons:acid") or here:find("_puddle$")
+					or here == "netheraddons:boss_chest" or here:find("brew_valve")
 				if ours or ESSENTIAL[c[6]] and next(core.get_meta(c):get_inventory():get_lists()) == nil then return c[6] end
 			end, done)
 		end,

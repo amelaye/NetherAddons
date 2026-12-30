@@ -12,25 +12,28 @@ local TRIES = 640 -- endroits essayés par lieu ; presque tous sont écartés d�
 local SLICE = 8 -- essais entre deux pauses de la recherche
 local BUDGET = 6000 -- microsecondes de recherche en avance, par joueur et par quart de seconde
 local APART = 70 -- distance minimale entre deux lieux
-local HALF = 41 -- demi-emprise du plus grand des lieux
+local HALF = 59 -- demi-emprise du plus grand des lieux
 
-return function(dir, regions, cave, lakes, terraces, base)
+return function(dir, regions, cave, lakes, terraces, base, craft)
 	local S = core.get_translator("netheraddons")
 	local M = {}
-	local kit = { S = S, structures = M, regions = regions, cave = cave, lakes = lakes, terraces = terraces, base = base }
+	local kit = { S = S, structures = M, regions = regions, cave = cave, lakes = lakes, terraces = terraces, base = base,
+		craft = craft }
 	dofile(dir .. "blocks.lua")(kit)
 	dofile(dir .. "alembic_blocks.lua")(kit)
+	dofile(dir .. "titans_blocks.lua")(kit)
 	local Plan = dofile(dir .. "plan.lua")(regions)
 	local kinds, small, big = {}, {}, {} -- small, big : noms des lieux par biome
-	kit.world = Plan.world
-	for _, name in ipairs({ "baths", "caravan", "maw" }) do
+	kit.world, kit.unworld = Plan.world, Plan.unworld
+	for _, name in ipairs({ "baths", "caravan", "maw", "orchestra", "chalet", "knucklebones" }) do
 		kinds[name] = dofile(dir .. name .. ".lua")(kit)
 		local biome = kinds[name].biome
 		small[biome] = small[biome] or {}
 		table.insert(small[biome], name)
 	end
 	kinds.alembic = dofile(dir .. "alembic.lua")(kit)
-	big[kinds.alembic.biome] = "alembic"
+	kinds.nave = dofile(dir .. "nave.lua")(kit)
+	for _, name in ipairs({ "alembic", "nave" }) do big[kinds[name].biome] = name end
 	M.kinds = kinds
 
 	-- À appeler dans `fit` avant une étape coûteuse : la recherche reprendra au passage suivant
@@ -47,6 +50,27 @@ return function(dir, regions, cave, lakes, terraces, base)
 		if #lakes.list(minp, maxp) > 0 then return false end
 		kit.pause()
 		return #terraces.list(minp, maxp) == 0
+	end
+
+	-- Terrain à peu près plat sous une caverne assez haute. o : radius, tall, drop et rise (écarts de sol admis), below
+	function kit.fit_flat(x, top, z, rnd, o)
+		if not cave.is_air(x, top, z) then return nil end
+		local y = cave.floor_below(x, top, z, 80)
+		if not y or not cave.is_air(x, y + o.tall, z) then return nil end
+		local sum = 0
+		for i = 0, 7 do
+			local a = i * math.pi / 4
+			local px, pz = floor(x + o.radius * math.cos(a)), floor(z + o.radius * math.sin(a))
+			local h = cave.height_near(px, y, pz)
+			if not h or h - y < -o.drop or h - y > o.rise or not cave.is_air(px, y + math.min(9, o.tall), pz) then return nil end
+			sum = sum + h - y
+		end
+		y = y + floor(sum / 8 + 0.5) + 1
+		local reach = o.radius + 5
+		local minp = { x = x - reach, y = y - o.below, z = z - reach }
+		local maxp = { x = x + reach, y = y + o.tall, z = z + reach }
+		if not kit.is_clear(minp, maxp, y + 1, y + 8) then return nil end
+		return { x = x, y = y, z = z, turn = floor(rnd(4) * 4), minp = minp, maxp = maxp }
 	end
 
 	local function overlaps(a, list)
@@ -202,7 +226,7 @@ return function(dir, regions, cave, lakes, terraces, base)
 		-- Un grand site dégage d'abord sa salle : `hollow` donne, par colonne, le bas et le haut du vide
 		local hollow, big_site = kinds[site.kind].hollow, kinds[site.kind].big
 		if hollow then
-			local c_air, c_rock = core.get_content_id("air"), core.get_content_id("netheraddons:sulfur_rock")
+			local c_air, c_rock = core.get_content_id("air"), core.get_content_id(kinds[site.kind].skin)
 			for z = math.max(z0, site.minp.z), math.min(z1, site.maxp.z) do
 				for x = math.max(x0, site.minp.x), math.min(x1, site.maxp.x) do
 					local low, high, wall, thick = hollow(site, x, z)
@@ -220,7 +244,7 @@ return function(dir, regions, cave, lakes, terraces, base)
 					end
 					local top, skin = kinds[site.kind].mound(site, x, z)
 					if top then
-						local c_skin, c_fill = core.get_content_id(skin), core.get_content_id("netheraddons:travertine")
+						local c_skin, c_fill = core.get_content_id(skin), core.get_content_id(kinds[site.kind].fill)
 						for y = math.max(site.minp.y, y0), math.min(top, y1) do
 							local vi = area:index(x, y, z)
 							if data[vi] == c_air then data[vi] = y == top and c_skin or c_fill end
@@ -297,7 +321,7 @@ return function(dir, regions, cave, lakes, terraces, base)
 
 	-- Travaux sur un lieu déjà bâti (victoire, renaissance) : toute l'emprise est d'abord chargée
 	function M.with_site(site, fn)
-		core.emerge_area(site.minp, { x = site.maxp.x, y = site.minp.y + 60, z = site.maxp.z }, function(_, _, left)
+		core.emerge_area(site.minp, { x = site.maxp.x, y = site.minp.y + 64, z = site.maxp.z }, function(_, _, left)
 			if left == 0 then core.after(0, fn) end
 		end)
 	end

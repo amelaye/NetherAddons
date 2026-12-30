@@ -1,7 +1,7 @@
 -- Nether Addons : chargement ordonné, rien d'autre.
 -- Specs : .claude/specs/README.md
 
-netheraddons = { version = "0.4.0" }
+netheraddons = { version = "0.5.0" }
 
 local src = core.get_modpath("netheraddons") .. "/src/"
 
@@ -11,6 +11,8 @@ netheraddons.config = dofile(src .. "config.lua")(netheraddons.biomes)
 local Regions = dofile(src .. "regions.lua")
 local nodes = dofile(src .. "nodes.lua")
 local sulfur = dofile(src .. "biomes/sulfur/init.lua")(src .. "biomes/sulfur/", nodes)
+local craft = dofile(src .. "bonecraft.lua")
+local titans = dofile(src .. "biomes/titans/init.lua")(src .. "biomes/titans/", nodes, craft)
 netheraddons.geysers, netheraddons.gas = sulfur.geysers, sulfur.gas
 
 -- Le mod nether peut être présent mais son royaume désactivé (réglage nether_realm_enabled, ou monde en v6).
@@ -33,18 +35,24 @@ if netheraddons.realm_enabled then
 	local cave = dofile(src .. "cave.lua")
 	local lakes = dofile(src .. "lakes.lua")(regions, nodes.palette, cave)
 	local terraces = dofile(src .. "terraces.lua")(regions, nodes.palette, cave, lakes)
-	local structures = dofile(src .. "structures/init.lua")(src .. "structures/", regions, cave, lakes, terraces, nodes)
+	local structures = dofile(src .. "structures/init.lua")(src .. "structures/", regions, cave, lakes, terraces, nodes,
+		craft)
+	local relics = dofile(src .. "relics.lua")(src, regions, nodes.palette, cave)
+	relics.structures = structures
+	netheraddons.relics = relics
 	netheraddons.lakes, netheraddons.terraces, netheraddons.structures = lakes, terraces, structures
 	netheraddons.mapgen_stats = dofile(src .. "mapgen.lua")(regions, nodes.palette, lakes, {
-		terraces = terraces, structures = structures, details = { sulfur = sulfur.details(regions, lakes) },
+		terraces = terraces, structures = structures, relics = relics,
+		details = { sulfur = sulfur.details(regions, lakes), titans = titans.details(regions) },
 	})
 
 	-- En jeu
 	netheraddons.players = dofile(src .. "players.lua")(regions)
-	netheraddons.ambiance = dofile(src .. "ambiance.lua")(netheraddons.players, structures)
+	netheraddons.ambiance = dofile(src .. "ambiance.lua")(netheraddons.players)
 	sulfur.live(netheraddons.players, netheraddons.ambiance)
 	netheraddons.hazards = sulfur.hazards
 	sulfur.items()
+	titans.items()
 	structures.live(netheraddons.players)
 	dofile(src .. "mobs/init.lua")(src .. "mobs/", sulfur)
 	local S = core.get_translator("netheraddons")
@@ -53,6 +61,7 @@ if netheraddons.realm_enabled then
 	netheraddons.bosses = bosses
 	dofile(src .. "bosses/trophies.lua")(S)
 	dofile(src .. "bosses/lady_vitriol.lua")(S, bosses, structures, sulfur.gas)
+	dofile(src .. "bosses/unfinished.lua")(S, bosses, structures)
 
 	dofile(src .. "commands.lua")(regions, netheraddons.biomes, structures, bosses)
 	core.log("action", ("[netheraddons] %s chargé : Nether de %d à %d, Technic %s"):format(

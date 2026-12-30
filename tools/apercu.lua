@@ -236,7 +236,7 @@ local function orbit_view(o)
 				local _, t = trace(x, y, z, math.cos(b) / n + 1e-6, p / n, math.sin(b) / n + 1e-6)
 				score = score + min(t / dist, 1) - (t < 3 and 2 or 0)
 			end end
-			if o.from then score = score - 6 * (1 - math.cos(a - o.from)) end
+			if o.from then score = score - 30 * (1 - math.cos(a - o.from)) end
 			if score > best then best, cx, cy, cz, yaw, pitch = score, x, y, z, look, tilt end
 		end
 	end end end

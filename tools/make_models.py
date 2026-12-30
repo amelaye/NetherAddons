@@ -406,6 +406,219 @@ def lady_vitriol():
                "lady_vitriol_bare": {"green": "none", "glass": "none"}}
 
 
+# Cimetière des Titans ----------------------------------------------------------------------------------------------
+BONE = ("C8BE9F", "D8CFB4", "E6DEC8", "F2ECDC")
+OLD = ("9C937E", "ACA38E", "BCB49E", "CCC4B0")
+
+
+def skull_bearer():
+    """Porte-crâne : un bernard-l'ermite d'ardoise logé dans un crâne."""
+    m = Model("skull_bearer", {"bone": stain(*BONE), "old": stain(*OLD), "crab": stain("3E4C5E", "4A5A6E", "586A80", "6A7E96"),
+                               "glow": stain("5AA4E8", "7FC4FF", "A4D6FF", "D0EAFF"), "dark": stain("1E222A", "262B34", "2E343E", "383F4A")})
+    m.bone("shell", (0, 8, -2)).box("shell", -9, 6, -12, 18, 14, 18, "bone").box("shell", -7, 20, -10, 14, 2, 14, "bone")
+    m.box("shell", -7, 3, 0, 14, 4, 7, "old")
+    m.mark("shell", 0, "front", (3, 4, 4, 5, "262B34"), (11, 4, 4, 5, "262B34"), (8, 9, 2, 3, "262B34"), (4, 6, 2, 1, "7FC4FF"), (12, 6, 2, 1, "7FC4FF"))
+    m.mark("shell", 2, "front", (1, 1, 1, 3, "9C937E"), (4, 1, 1, 3, "9C937E"), (7, 1, 1, 3, "9C937E"), (10, 1, 1, 3, "9C937E"), (13, 1, 1, 3, "9C937E"))
+    m.bone("body", (0, 4, 4)).box("body", -5, 2, -4, 10, 4, 13, "crab")
+    for side, x in (("l", -3), ("r", 2)):
+        m.bone("eye_" + side, (x, 5, 9), "body").box("eye_" + side, x, 5, 9, 1, 4, 1, "crab").box("eye_" + side, x - 0.5, 9, 8.5, 2, 2, 2, "glow")
+    for side, k in (("l", -1), ("r", 1)):
+        m.bone("claw_" + side, (k * 6, 3, 8)).box("claw_" + side, k * 6 - 2, 1, 7, 4, 4, 8, "crab").box("claw_" + side, k * 6 - 2.5, 0.5, 14, 5, 5, 5, "bone")
+        for i in range(3):
+            m.bone("leg_%s%d" % (side, i), (k * 6, 4, 4 - 4 * i)).box("leg_%s%d" % (side, i), min(k * 6, k * 13), 3, 3 - 4 * i, 7, 2, 2, "crab")
+            m.box("leg_%s%d" % (side, i), k * 12.5 - 1, 0, 3 - 4 * i, 2, 4, 2, "crab")
+
+    def legs(t, a):
+        return {"leg_%s%d" % (s, i): (0, 0, 0, 0, a * wave(t, i / 3 + (0.5 if s == "r" else 0)), (8 if s == "l" else -8) * max(0, wave(t, i / 3 + 0.25)))
+                for s in "lr" for i in range(3)}
+
+    def stand(t):
+        return {"shell": (0, 0.4 * wave(t), 0), "eye_l": (0, 0, 0, 8 * wave(t), 0, 8), "eye_r": (0, 0, 0, 8 * wave(t, 0.4), 0, -8),
+                "claw_l": (0, 0, 0, 4 * wave(t), 0, 0), "claw_r": (0, 0, 0, 4 * wave(t, 0.5), 0, 0)}
+
+    def walk(t):
+        return dict(stand(t), shell=(0, 0.6 * abs(wave(t)), 0, 0, 0, 4 * wave(t)), **legs(t, 22))
+
+    def snap(t):
+        k = math.sin(math.pi * min(1, t * 1.6)) if t < 0.62 else 0
+        return dict(legs(t, 6), claw_l=(0, 3 * k, 3 * k, -30 * k, 25 * k, 0), claw_r=(0, 3 * k, 3 * k, -30 * k, -25 * k, 0))
+
+    def hide(t):
+        return {"shell": (0, -4, 0), "body": (0, -1, -6), "claw_l": (3, 0, -5), "claw_r": (-3, 0, -5)}
+    m.anim(40, stand), m.anim(24, walk), m.anim(18, snap), m.anim(10, hide)
+    return m, {"skull_bearer": None}
+
+
+def marrow_cruncher():
+    """Croque-moelle : un chien bas à carapace de scarabée, tout en mandibules."""
+    m = Model("marrow_cruncher", {"shell": stain("2F3440", "3A4150", "465060", "566274"), "bone": stain(*BONE), "leg": stain(*OLD),
+                                  "glow": stain("5AA4E8", "7FC4FF", "A4D6FF", "D0EAFF")})
+    m.bone("body", (0, 7, 0)).box("body", -4, 5, -8, 8, 6, 14, "shell").box("body", -5, 8, -7, 10, 4, 6, "shell").box("body", -4.5, 9, -1, 9, 3, 6, "shell")
+    m.mark("body", 1, "top", (4, 0, 2, 6, "7FC4FF"))
+    m.bone("head", (0, 8, 6), "body").box("head", -3, 5, 6, 6, 5, 5, "bone").mark("head", 0, "front", (0, 1, 2, 1, "7FC4FF"), (4, 1, 2, 1, "7FC4FF"))
+    for side, k in (("l", -1), ("r", 1)):
+        m.bone("jaw_" + side, (k * 2, 6, 10), "head").box("jaw_" + side, k * 2.5 - 1, 5, 10, 2, 2, 6, "bone")
+    for n, (x, z) in {"fl": (-4, 4), "fr": (3, 4), "bl": (-4, -6), "br": (3, -6)}.items():
+        m.bone("leg_" + n, (x + 0.5, 6, z + 1)).box("leg_" + n, x - (1 if "l" == n[1] else 0), 0, z, 2, 6, 2, "leg")
+    m.bone("tail", (0, 9, -8), "body").box("tail", -1, 8, -14, 2, 2, 6, "leg")
+
+    def stand(t):
+        return {"head": (0, 0, 0, 4 * wave(t), 12 * wave(t, 0.1), 0), "jaw_l": (0, 0, 0, 0, 10 + 8 * wave(t, 0, 3), 0), "jaw_r": (0, 0, 0, 0, -10 - 8 * wave(t, 0, 3), 0),
+                "tail": (0, 0, 0, 0, 20 * wave(t, 0, 2), 0)}
+
+    def run(t):
+        p = stand(t)
+        for n, ph in (("fl", 0), ("br", 0), ("fr", 0.5), ("bl", 0.5)):
+            p["leg_" + n] = (0, 0, 0, 42 * wave(t, ph), 0, 0)
+        p["body"] = (0, 1.2 * abs(wave(t)), 0, 4 * wave(t), 0, 0)
+        return p
+
+    def bite(t):
+        k = math.sin(math.pi * t)
+        return {"body": (0, 2 * k, 4 * k, -8 * k, 0, 0), "jaw_l": (0, 0, 0, 0, 45 * wave(t, 0.25), 0), "jaw_r": (0, 0, 0, 0, -45 * wave(t, 0.25), 0)}
+    m.anim(30, stand), m.anim(14, run), m.anim(14, bite)
+    return m, {"marrow_cruncher": None}
+
+
+def bell_spine():
+    """Carillonneur : une colonne de vertèbres qui flotte, une cloche d'os au bout."""
+    m = Model("bell_spine", {"bone": stain(*BONE), "old": stain(*OLD), "bell": stain("8FA8B4", "A4BAC4", "B8CCD4", "D0E0E4"),
+                             "glow": stain("5AA4E8", "7FC4FF", "A4D6FF", "D0EAFF")})
+    prev = None
+    for i in range(6):
+        y, w = 26 - 4 * i, 6 - 0.6 * i
+        m.bone("v%d" % i, (0, y, 0), prev).box("v%d" % i, -w / 2, y - 3, -w / 2, w, 3, w, "bone" if i % 2 else "old")
+        m.box("v%d" % i, -w / 2 - 3, y - 2, -0.5, w + 6, 1, 1, "bone").box("v%d" % i, -0.5, y - 2, -w / 2 - 3, 1, 1.5, 3, "bone")
+        prev = "v%d" % i
+    m.bone("head", (0, 26, 0), "v0").box("head", -4, 26, -4, 8, 7, 8, "bone").mark("head", 0, "front", (1, 2, 2, 2, "7FC4FF"), (5, 2, 2, 2, "7FC4FF"))
+    m.bone("bell", (0, 3, 0), "v5").box("bell", -3, -2, -3, 6, 4, 6, "bell").box("bell", -4, -4, -4, 8, 2, 8, "bell").box("bell", -1, -6, -1, 2, 2, 2, "glow")
+
+    def sway(t, a, b):
+        p = {"v%d" % i: (0, 0, 0, a * wave(t, i * 0.13), 0, a * wave(t, 0.25 + i * 0.13)) for i in range(6)}
+        p["v0"] = (0, 1.5 * wave(t), 0, a * wave(t), 0, 0)
+        p["bell"] = (0, 0, 0, b * wave(t, 0, 3 if b > 20 else 1), 0, 0)
+        return p
+    m.anim(48, lambda t: sway(t, 5, 8)), m.anim(36, lambda t: sway(t, 11, 48))
+    return m, {"bell_spine": None}
+
+
+def gravedigger():
+    """Fossoyeur doux : très grand, très voûté, une pelle d'os et un manteau de mousse."""
+    m = Model("gravedigger", {"cloth": lambda n: mt.leafy(n, ["47564F", "53645C", "607268", "7E9286"]), "bone": stain(*BONE), "old": stain(*OLD),
+                              "glow": stain("5AA4E8", "7FC4FF", "A4D6FF", "D0EAFF"), "dark": stain("2F3440", "3A4150", "465060", "566274")})
+    m.bone("hips", (0, 22, 0)).box("hips", -5, 20, -4, 10, 5, 8, "dark")
+    m.bone("torso", (0, 24, 0), "hips").box("torso", -7, 24, -5, 14, 16, 10, "cloth").box("torso", -9, 36, -6, 18, 6, 12, "cloth")
+    m.box("torso", -6, 14, -5.5, 12, 10, 11, "cloth")
+    m.bone("head", (0, 41, 3), "torso").box("head", -4, 39, 2, 8, 8, 8, "bone").box("head", -6, 46, 0, 12, 2, 12, "dark").box("head", -4, 48, 2, 8, 4, 8, "dark")
+    m.mark("head", 0, "front", (1, 3, 2, 3, "2F3440"), (5, 3, 2, 3, "2F3440"), (1, 4, 1, 1, "7FC4FF"), (5, 4, 1, 1, "7FC4FF"))
+    for side, x in (("l", -4), ("r", 1)):
+        m.bone("leg_" + side, (x + 1.5, 22, 0)).box("leg_" + side, x, 0, -1.5, 3, 22, 3, "old").box("leg_" + side, x - 0.5, 0, -2, 4, 2, 7, "dark")
+    for side, x in (("l", -12), ("r", 9)):
+        m.bone("arm_" + side, (x + 1.5, 40, 0), "torso").box("arm_" + side, x, 20, -1.5, 3, 21, 3, "bone").box("arm_" + side, x - 0.5, 29, -2, 4, 12, 4, "cloth")
+    m.bone("spade", (10.5, 21, 0), "arm_r").box("spade", 9.7, 8, -0.7, 1.6, 30, 1.6, "old").box("spade", 7, 0, -0.5, 7, 9, 1.2, "bone")
+
+    def rest(t):
+        s = wave(t)
+        return {"torso": (0, 0, 0, 16 + 1.5 * s, 0, 0), "head": (0, 0, 0, -6 + 2 * s, 9 * wave(t, 0.1), 0), "arm_l": (0, 0, 0, -16, 0, -3),
+                "arm_r": (0, 0, 0, -22, 0, 3)}
+
+    def walk(t):
+        p, s = rest(t), wave(t)
+        p.update(leg_l=(0, 0, 0, 24 * s, 0, 0), leg_r=(0, 0, 0, -24 * s, 0, 0), arm_l=(0, 0, 0, -16 - 14 * s, 0, -3), hips=(0, 0.7 * abs(s), 0))
+        return p
+
+    def dig(t):
+        k = 0.5 - 0.5 * math.cos(2 * math.pi * t)
+        p = rest(t)
+        p.update(torso=(0, 0, 0, 16 + 26 * k, 14 * wave(t), 0), arm_r=(0, 0, 0, -40 - 30 * k, -12, 0), arm_l=(0, 0, 0, -50 - 20 * k, 22, 0),
+                 spade=(0, 0, 0, 25 * k, 0, 0))
+        return p
+
+    def swing(t):
+        k = min(1, t / 0.45) if t < 0.45 else 1 - 2.2 * min(1, (t - 0.45) / 0.2) if t < 0.65 else -1.2 * (1 - (t - 0.65) / 0.35)
+        p = rest(t)
+        p.update(torso=(0, 0, 0, 10, 45 * k, 0), arm_r=(0, 0, 0, -70, 20 * k, 30 * k))
+        return p
+    m.anim(50, rest), m.anim(32, walk), m.anim(40, dig), m.anim(30, swing)
+    return m, {"gravedigger": None}
+
+
+# L'Inachevé : un buste de titan refait avec les os des autres. Les bras sont des créatures à part. -------------------
+def unfinished():
+    m = Model("unfinished", {"bone": stain(*BONE), "old": stain(*OLD), "slate": stain("3C444E", "47505B", "525C68", "616C78"),
+                             "marrow": lambda n: mt.glowing(n, ["5A86AC", "6FA0CC", "7FC4FF", "9CD0FC", "C0E2FF", "E8F6FF"], 0.6, 5),
+                             "moss": lambda n: mt.leafy(n, ["47564F", "53645C", "607268", "7E9286"])}, 256)
+    m.bone("base", (0, 0, 0)).box("base", -26, -4, -16, 52, 14, 30, "slate").box("base", -20, 8, -12, 40, 8, 24, "old")
+    m.bone("spine", (0, 14, 0), "base").box("spine", -7, 14, -8, 14, 26, 14, "old").box("spine", -4, 18, -4, 8, 22, 11, "marrow")
+    m.bone("chest", (0, 36, 0), "spine").box("chest", -24, 38, -12, 48, 28, 26, "bone").box("chest", -9, 42, 12, 18, 18, 3, "marrow")
+    for k in range(4):
+        m.box("chest", -23, 40 + 6.5 * k, 13, 17, 3, 3, "old").box("chest", 6, 40 + 6.5 * k, 13, 17, 3, 3, "old")
+    m.box("chest", -30, 60, -10, 60, 10, 20, "bone").box("chest", -26, 68, -8, 14, 4, 14, "moss").box("chest", 16, 56, -13, 10, 14, 4, "slate")
+    m.bone("head", (0, 70, 4), "chest").box("head", -13, 70, -8, 26, 24, 24, "bone").box("head", -10, 66, 2, 20, 6, 15, "old")
+    m.box("head", 4, 88, -10, 11, 9, 14, "slate")  # la moitié du front n'est pas de lui
+    m.mark("head", 0, "front", (4, 9, 7, 7, "2F3440"), (15, 9, 7, 7, "2F3440"), (6, 11, 3, 3, "7FC4FF"), (17, 11, 3, 3, "7FC4FF"), (11, 17, 4, 4, "2F3440"))
+    m.mark("head", 1, "front", *((2 + 4 * i, 1, 2, 4, "F2ECDC") for i in range(5)))
+    # l'avant-bras tendu de la fin : replié et invisible sous le socle avant cela
+    m.bone("gift", (0, 30, 12), "spine").box("gift", -5, 26, 12, 10, 9, 34, "bone").box("gift", -9, 25, 44, 18, 5, 16, "bone")
+    for i in range(4):
+        m.box("gift", -9 + 5 * i, 26, 59, 3.5, 4, 11, "old")
+
+    def idle(t, slump=0.0):
+        s = wave(t)
+        return {"chest": (0, 0.8 * s, 0, 3 + 18 * slump, 2 * wave(t, 0.2), 0), "head": (0, 0, 0, 4 + 16 * slump + 2 * s, 7 * wave(t, 0.1) * (1 - slump), 2 * s),
+                "gift": (0, -34, -40, 0, 0, 0, 0.05, 0.05, 0.05)}
+
+    def sleep(t):
+        p = idle(t, 1.2)
+        p["chest"] = (0, -8, 0, 34, 0, 0)
+        return p
+
+    def heave(t):
+        k = min(1, t / 0.6) if t < 0.6 else 1 - 1.8 * min(1, (t - 0.6) / 0.15) if t < 0.75 else -0.8 * (1 - (t - 0.75) / 0.25)
+        p = idle(t)
+        p.update(chest=(0, 2 * k, 0, 3 - 22 * k, 0, 0), head=(0, 0, 0, 4 - 16 * k, 0, 0))
+        return p
+
+    def twist(t):
+        k = min(1, t / 0.5) if t < 0.5 else 1 - 2 * min(1, (t - 0.5) / 0.25) if t < 0.75 else -1 + (t - 0.75) / 0.25
+        p = idle(t)
+        p.update(chest=(0, 0, 0, 8, 38 * k, 0), head=(0, 0, 0, 4, 16 * k, 0))
+        return p
+
+    def give(t):
+        p, k = idle(t, 0.7), min(1, t * 1.6)
+        p["gift"] = (0, -18 * k, 0, 10 * k + 1.2 * wave(t), 0, 0, 1, 1, 1) if t > 0.02 else p["gift"]
+        return p
+    m.anim(60, sleep), m.anim(50, idle), m.anim(36, heave), m.anim(32, twist), m.anim(60, give)
+    return m, {"unfinished": None}
+
+
+def unfinished_arm():
+    m = Model("unfinished_arm", {"bone": stain(*BONE), "old": stain(*OLD), "slate": stain("3C444E", "47505B", "525C68", "616C78"),
+                                 "marrow": stain("5AA4E8", "7FC4FF", "A4D6FF", "D0EAFF")}, 256)
+    # l'épaule est en haut, à l'origine de l'os ; la main touche le sol devant
+    m.bone("upper", (0, 62, 0)).box("upper", -6, 32, -6, 12, 32, 12, "bone").box("upper", -8, 58, -8, 16, 12, 16, "old")
+    m.bone("fore", (0, 34, 0), "upper").box("fore", -5, 30, 0, 10, 10, 34, "old").box("fore", -7, 27, -5, 14, 14, 10, "slate").box("fore", -2.5, 32, 2, 5, 5, 34, "marrow")
+    m.bone("fist", (0, 34, 34), "fore").box("fist", -10, 24, 32, 20, 16, 18, "bone")
+    for i in range(4):
+        m.box("fist", -10 + 5.3 * i, 22, 46, 4, 9, 8, "old")
+    m.box("fist", 8, 26, 34, 6, 7, 10, "old")
+
+    def rest(t):
+        s = wave(t)
+        return {"upper": (0, 0, 0, -18 + 2 * s, 0, 3 * wave(t, 0.2)), "fore": (0, 0, 0, 48 + 3 * s, 0, 0), "fist": (0, 0, 0, -18, 0, 0)}
+
+    def slam(t):
+        k = min(1, t / 0.6) if t < 0.6 else 1 - 1.7 * min(1, (t - 0.6) / 0.12) if t < 0.72 else -0.7 * (1 - (t - 0.72) / 0.28)
+        return {"upper": (0, 0, 0, -18 - 100 * max(0, k) + 20 * min(0, k), 0, 0), "fore": (0, 0, 0, 48 - 30 * k, 0, 0), "fist": (0, 0, 0, -18, 0, 0)}
+
+    def sweep(t):
+        k = min(1, t / 0.5) if t < 0.5 else 1 - 2 * min(1, (t - 0.5) / 0.25) if t < 0.75 else -1 + (t - 0.75) / 0.25
+        return {"upper": (0, 0, 0, -38, 70 * k, 0), "fore": (0, 0, 0, 40, 0, 0), "fist": (0, 0, 0, -10, 0, 0)}
+    m.anim(40, rest), m.anim(36, slam), m.anim(32, sweep)
+    return m, {"unfinished_arm": None}
+
+
 def boots():
     """Bottes portées (3d_armor) : la peau de jambe de Minecraft, 64 x 32, et l'image d'aperçu."""
     leather, wax = Model.material("boots", stain("5C4428", "6C5232", "7A5E3A", "8A6C44")), Model.material(
@@ -418,14 +631,28 @@ def boots():
     worn = rows(64, 32, lambda x, y: (2 if y >= 30 or (y == 29 and x % 3 == 0) else 1 if y >= 25 else 0) if x < 16 and y >= 20
                 else 2 if 8 <= x < 12 and 16 <= y < 20 else 0)
     preview = rows(16, 32, lambda x, y: (2 if y >= 30 else 1 if y >= 26 else 0) if 4 <= x < 12 else 0)
-    return {"boots_waxed_worn": worn, "boots_waxed_worn_preview": preview}
+    # casque-crâne : la tête de Minecraft occupe (0, 0) à (32, 16), la face est en (8, 8)
+    bone = Model.material("helmet", stain("C6BB9C", "D2C8AB", "DED5BC", "EAE3CF"))
+    dark = (47, 52, 64, 255)
+
+    def helm(x, y):
+        if not (y < 16 and x < 32 and (y >= 8 or 8 <= x < 24)) or 16 <= x < 24 and y < 8:
+            return clear
+        if 8 <= x < 16 and y >= 11 and (x in (9, 10, 13, 14) and y < 14 or y == 15 and x % 2):
+            return clear if y == 15 else dark
+        return bone[y % 16][x % 16] + (255,)
+    helmet = [[helm(x, y) for x in range(64)] for y in range(32)]
+    shown = [[helm(x - 4 + 8, y + 8) if 4 <= x < 12 and y < 8 else clear for x in range(16)] for y in range(32)]
+    return {"boots_waxed_worn": worn, "boots_waxed_worn_preview": preview, "helmet_skull_worn": helmet,
+            "helmet_skull_worn_preview": shown}
 
 
 def main():
     check, stale = "--check" in sys.argv, 0
     os.makedirs(os.path.join(ROOT, "models"), exist_ok=True)
     skins = boots()
-    for make in (shade_slug, steam_toad, one_eyed_wader, gall_wraith, lady_vitriol):
+    for make in (shade_slug, steam_toad, one_eyed_wader, gall_wraith, lady_vitriol, skull_bearer, marrow_cruncher, bell_spine,
+                 gravedigger, unfinished, unfinished_arm):
         m, variants = make()
         m.layout()
         data, path = m.b3d(), os.path.join(ROOT, "models", "netheraddons_%s.b3d" % m.name)

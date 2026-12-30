@@ -33,7 +33,7 @@ return function(regions, palette, lakes, extras)
 		stats.parts[part] = (stats.parts[part] or 0) + now - clock
 		clock = now
 	end
-	local terraces, structures = extras.terraces, extras.structures
+	local terraces, structures, relics = extras.terraces, extras.structures, extras.relics
 	local c_air, c_rack = core.get_content_id("air"), core.get_content_id("nether:rack")
 
 	-- Palette traduite en numéros de blocs. mine : tous les blocs que nous posons, donc que nous pouvons remplacer.
@@ -291,6 +291,7 @@ return function(regions, palette, lakes, extras)
 		for _, t in ipairs(terraces.list(low, high)) do
 			terraces.dig(t, paint[t.biome], mine, c_air, data, area, minp, maxp, y0, y1)
 		end
+		for _, r in ipairs(relics.list(low, high)) do relics.place(r, mine, c_air, data, area, low, high) end
 		lap("terrasses")
 		add_lamps(data, area, minp.x, y0, minp.z, maxp.x, y1, maxp.z)
 		lap("lampes")
@@ -337,7 +338,10 @@ return function(regions, palette, lakes, extras)
 	nether.find_nether_ground_y = function(x, z, start_y, player_name, ...)
 		local y = find_ground(x, z, start_y, player_name, ...)
 		for _ = 1, 12 do
-			if not (lakes.covers(x, y, z) or terraces.covers(x, y, z) or structures.covers(x, y, z)) then return y end
+			if not (lakes.covers(x, y, z) or terraces.covers(x, y, z) or structures.covers(x, y, z)
+				or relics.covers(x, y, z)) then
+				return y
+			end
 			y = find_ground(x, z, y - 24, player_name, ...)
 		end
 		return y

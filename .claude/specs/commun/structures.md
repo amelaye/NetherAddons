@@ -4,7 +4,7 @@
 Règles valables pour toutes, petites comprises.
 
 1. **Une idée qu'on raconte en une phrase.** Si on ne peut pas la dire à un ami, la structure est à revoir.
-2. **Une silhouette lisible de loin.** Reconnaissable en ombre chinoise à 80 nœuds, brouillard compris.
+2. **Une silhouette lisible de loin.** Reconnaissable en ombre chinoise à 80 nœuds.
 3. **Une approche mise en scène.** On l'aperçoit, on la perd de vue, on la retrouve en grand.
 4. **Un retournement.** Chaque grand site change une fois sous les yeux du joueur.
 5. **Trois matières au plus, une lumière signature.** La lumière montre le chemin, jamais une flèche.
@@ -19,7 +19,7 @@ Ce qu'on retient des inspirations : de **YUNG's Better Dungeons**, des donjons �
 | Site | Biome | Emprise max (l × h × p) | Place trouvée* | Tirage | Sites attendus** |
 |---|---|---|---|---|---|
 | L'Alambic Noyé | Marais | 80 × 56 × 80 | 85 % | 50 % | ~18 |
-| La Nef des Côtes | Titans | 112 × 48 × 112 | 77 % | 40 % | ~17 |
+| La Nef des Côtes | Titans | 116 × 52 × 116 | 77 % | 40 % | ~17 |
 | Le Palais Renversé | Désert | 80 × 80 × 80 | 71 % | 60 % | ~18 |
 | L'Horloge Zéro | Mécanique | 96 × 56 × 96 | 80 % | 50 % | ~17 |
 | Le Castel-Cœur | Entrailles | 128 × 64 × 128 | 52 % | 100 % | ~16 |

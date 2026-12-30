@@ -13,7 +13,7 @@ WORK="$ROOT/tests/_tmp/itest"; M="$ROOT/.deps/mods"
 [ -d "$WORK" ] && rm -r "$WORK"
 echo "moteur : $("$BIN" --version 2>/dev/null | head -1)"
 fails=0
-PARTS="marais creatures lieux"; BOSS="alambic combat victoire quatre"; [ "${NA_SANS_JOUEUR:-0}" = 1 ] && PARTS= && BOSS=
+PARTS="marais creatures lieux"; BOSS="alambic combat victoire quatre titans tombes nef colosse apaise"; [ "${NA_SANS_JOUEUR:-0}" = 1 ] && PARTS= && BOSS=
 
 scenario() { # <nom> <technic true|false> <port> <ordre 1|-1> <mods...>
 	name=$1; tech=$2; port=$3; order=$4; shift 4
@@ -32,7 +32,7 @@ EOF
 	LUANTI_USER_PATH="$dir/user" MINETEST_USER_PATH="$dir/user" "$BIN" --server --world "$world" \
 		--config "$dir/luanti.conf" --logfile "$log" > "$dir/server.out" 2>&1 &
 	pid=$!
-	i=0; while kill -0 $pid 2>/dev/null && [ $i -lt 360 ]; do i=$((i + 1)); sleep 0.5; done
+	i=0; while kill -0 $pid 2>/dev/null && [ $i -lt 480 ]; do i=$((i + 1)); sleep 0.5; done
 	kill -0 $pid 2>/dev/null && { echo "  délai dépassé, arrêt"; kill -TERM $pid; sleep 5; kill -9 $pid 2>/dev/null; }
 	wait $pid 2>/dev/null
 }
@@ -64,7 +64,7 @@ else
 	scenario avec_technic true 30992 -1 "$M"/* &
 	wait
 	# le combat ensuite, deux par deux : plus de serveurs à la fois fausseraient les délais
-	for pair in "alambic combat" "victoire quatre"; do
+	for pair in "alambic combat" "victoire quatre" "titans tombes" "nef colosse" apaise; do
 		[ -n "$BOSS" ] || break
 		for part in $pair; do sh "$ROOT/tests/integration/joueur.sh" "$part" $port & port=$((port + 1)); done
 		wait

@@ -35,21 +35,26 @@ return function(dir, sulfur)
 		player:punch(self.object, 1, { full_punch_interval = 1, damage_groups = { fleshy = damage } }, nil)
 	end
 
-	-- Toutes vivent sur les sols du marais, et nulle part ailleurs
+	-- Chacune vit sur les sols de son biome (spawn.biome), et nulle part ailleurs
+	local GROUND = {
+		sulfur = { "netheraddons:sulfur_mud", "netheraddons:sulfur_crust" },
+		titans = { "netheraddons:bone_dust", "netheraddons:funeral_moss" },
+	}
 	function kit.register(name, title, def, spawn)
 		name = "netheraddons:" .. name
 		def.visual, def.rotate, def.backface_culling = "mesh", 0, false
 		def.blood_amount = def.blood_amount or 0
 		mobs:register_mob(name, def)
 		mobs:spawn({
-			name = name, nodes = { "netheraddons:sulfur_mud", "netheraddons:sulfur_crust" }, neighbors = { "air" },
+			name = name, nodes = GROUND[spawn.biome or "sulfur"], neighbors = { "air" },
 			min_light = 0, max_light = 15, interval = 30, chance = spawn.chance, active_object_count = spawn.count,
 			min_height = nether.DEPTH_FLOOR, max_height = nether.DEPTH_CEILING,
 		})
 		mobs:register_egg(name, title, spawn.egg, 1)
 	end
 
-	for _, name in ipairs({ "shade_slug", "steam_toad", "one_eyed_wader", "gall_wraith" }) do
+	for _, name in ipairs({ "shade_slug", "steam_toad", "one_eyed_wader", "gall_wraith", "skull_bearer", "marrow_cruncher",
+		"bell_spine", "gravedigger" }) do
 		dofile(dir .. name .. ".lua")(kit)
 	end
 	return kit

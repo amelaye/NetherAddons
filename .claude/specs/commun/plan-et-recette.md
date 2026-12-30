@@ -8,7 +8,7 @@ Chaque lot est jouable et validé avant le suivant.
 | 1. Régions ✔ | Six biomes repeints, sans relief | Même graine, même carte dans deux ordres d'exploration |
 | 2. Marais complet (à valider en jeu) | Relief, geysers, gaz, 4 créatures, 3 petites structures | Une heure de jeu agréable, portails sûrs |
 | 3. L'Alambic Noyé (à valider en jeu) | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
-| 4. Titans | Biome, Nef des Côtes, L'Inachevé | Idem |
+| 4. Titans (à valider en jeu) | Biome, Nef des Côtes, L'Inachevé | Idem |
 | 5. Désert | Biome, tempêtes, Palais Renversé, Le Souffleur | Idem |
 | 6. Mécanique | Biome, Horloge Zéro, Contremaître Zéro | Aucun joueur bloqué ni écrasé en 100 changements |
 | 7. Abysses | Biome, dose, Crâne du Réacteur, Criticalis, pistolet laser | Jouable avec et sans Technic et `3d_armor` |
@@ -22,9 +22,9 @@ Les lots 2 et 3 forment une **tranche complète** : tout ce qui sera réutilisé
 Une merveille peut être avancée dans le lot de son biome si le temps le permet : c'est un bon premier essai d'assemblage, sans boss.
 
 ## Reprise
-Lots 2 et 3 codés le 30 décembre 2026.
+Lots 2, 3 et 4 codés le 30 décembre 2026.
 - **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
-- **Ensuite :** lot 4, les Titans, après un nouveau go.
+- **Ensuite :** lot 5, le Désert d'obsidienne, après un nouveau go.
 
 ## Tests automatiques
 - Fonctions pures (régions, tirages, placement) testables avec `luajit`, sans le jeu.
@@ -67,3 +67,5 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-30 : un grand site remplace la roche profonde de son emprise, jamais là où le bruit passe sous 0,42 ; toute paroi ouverte est doublée de roche soufrée, car cette roche cache des sources de lave.
 - 2026-12-30 : l'Alambic est écrit en Lua, comme les petits lieux. Les sirops des serpentins sont des blocs pleins, pas un liquide : rien ne peut couler.
 - 2026-12-30 : combat testé avec un puis quatre vrais clients, et arrêt du serveur en plein combat.
+- 2026-12-30 : toute brume retirée du mod, marais compris. Terrain des Titans assombri pour que les os ressortent.
+- 2026-12-30 : L'Inachevé a deux fins, chacune avec son trophée ; le moteur de boss accepte donc plusieurs issues.

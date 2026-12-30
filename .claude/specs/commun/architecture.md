@@ -14,11 +14,12 @@ netheraddons/
   src/mapgen.lua         la passe unique
   src/cave.lua           lire les cavernes par le calcul, sans la carte
   src/terraces.lua       cascades de vasques
+  src/relics.lua         grands ossements du relief ; src/bonecraft.lua : formes d'os partagées
   src/biomes/<biome>/    ce qui est propre à un biome : décors, dangers, objets
   src/players.lua        une seule boucle par joueur, à laquelle les autres s'inscrivent
   src/structures/        placement, plans (en Lua), coffres, mécanismes ; un fichier par petit lieu
   src/mobs/              une créature par fichier, bosses/, moteur de boss
-  src/ambiance.lua       ciel, brouillard, sons, tempêtes
+  src/ambiance.lua       bruits des biomes, option de confort
   src/radiation.lua      dose, compteur Geiger, décontamination
   src/technic/           passerelle, chargée seulement si Technic est là
   src/nodes.lua          blocs de terrain, liquides, palette des biomes
@@ -63,7 +64,7 @@ La recherche peut être coûteuse : au plus 1 500 échantillons grossiers, affin
 - **État** en mod storage, par lieu : `sleep`, `fight`, `defeated`, date de renaissance, vainqueurs. `dirty` et `rebuild` font reprendre des travaux interrompus.
 - **Phases** déclarées en table (part de PV, entrée, attaques) ; **attaques** : annonce d'au moins 0,8 s, refusée au chargement sinon.
 - **Fin du combat** par `on_die` uniquement. Arène vide 30 s, créature disparue ou arrêt du serveur : elle se rendort et l'arène est nettoyée.
-- **Plusieurs corps** possibles (`fight.parts`) : la barre de vie en fait la somme.
+- **Plusieurs corps** possibles (`fight.parts`) : la barre de vie en fait la somme, sauf les membres (`limb`). Une phase `peace` arrête les attaques, `M.win(fight, pos, fin)` permet une autre issue, avec son trophée.
 - **Coffre par joueur** : clé (site, renaissance, joueur), réservé à ceux qui ont combattu.
 - **Arène protégée** : `core.is_protected` surchargé, l'ancienne fonction toujours appelée, privilège `protection_bypass` respecté.
 - **Renaissance** : jamais avec un joueur à moins de 64 nœuds ; ce qu'un joueur a bâti dans l'arène est épargné.

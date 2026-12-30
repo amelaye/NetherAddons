@@ -259,6 +259,21 @@ def planks(n, pal):
     return t.draw(lambda x, y, c: 0 if y % 4 == 3 or (x == (3 if y // 4 % 2 else 11)) else None)
 
 
+def fire(n, pal, still=False):
+    """Flammes : des langues plus claires au cœur, huit images."""
+    rows = []
+    for f in range(1 if still else FRAMES):
+        t = Tex(n + str(f), [None] + pal)
+        tops = [4 + abs(x - 7.5) * 0.9 + 3 * t.r.random() for x in range(N)]
+        for x in range(1, 15):
+            for y in range(N):
+                if y >= tops[x]:
+                    depth = (y - tops[x]) / (N - tops[x])
+                    t.px[y * N + x] = 1 + min(3, int(4 * depth * (1 - abs(x - 7.5) / 11)))
+        rows += t.rows()
+    return rows
+
+
 def mosaic(n, pal):
     """Tesselles de trois pixels, chacune d'une teinte, sur un joint (0)."""
     t = Tex(n, pal)
@@ -484,6 +499,63 @@ T = {
                                   "......1..1......", ".....1....1.....", "....1..45..1....", "...1.345543.1...",
                                   "..1.34555443.1..", "..1.34455443.1..", "..12344544321...", "...1.334433.1...",
                                   "....11333311....", "...66.1111.66...", "....66666666....", "................"),
+    # Cimetière des Titans
+    "bone_lichen": lambda n: blades(n, ["6F8A9A", "8FA8B4", "B4C8D0"], 9, 2, 5, 0.5),
+    "grave_grass": lambda n: blades(n, ["3E5058", "52666E", "6C828A"], 10, 4, 9),
+    "ossicle_flower": lambda n: art(["52666E", "D8CDB2", "EFE8D4", "7FC4FF"], *["................"] * 4, "....11..........", "...1221..11.....",
+                                    "...2332.1221....", "...1221.2332....", "....11..1221....", "....0....11.....", "....0....0......",
+                                    ".....0...0......", ".....0..0.......", "......0.0.......", "......00........", "......0........."),
+    "bone_polished": lambda n: polished(n, ["A89C80", "C9BE9F", "D3C9AC", "DDD4BA", "EEE8D6"]),
+    "bone_brick": lambda n: brick(n, ["A4987C", "C6BB9C", "D2C8AB", "DED5BC", "EAE3CF"]),
+    "slate_brick": lambda n: brick(n, ["181E26", "2A3440", "34404E", "3E4C5C", "4C5C6E"]),
+    "marrow_lamp": lambda n: lamp(n, ["B5A888", "D2C8AB", "6FB4F0", "9CD0FC", "D4EEFF"]),
+    "singing_bone": lambda n: strands(n, ["B4C0C4", "C8D2D2", "DAE2DE", "ECF2EC"]),
+    "bone_seal": lambda n: seal(n, ["A4987C", "C6BB9C", "D2C8AB", "DED5BC", "EAE3CF", "5A7C98"]),
+    "burial_mound": lambda n: soil(n, ["8E8264", "A69A7A", "B8AC8C", "CABF9F"]).dots(0, 8),
+    "bone_nest": lambda n: cracks(n, ["8E8264", "A69A7A", "C2B798", "3F6E9A", "7FC4FF"], 0.3, 5),
+    "bone_nest_spent": lambda n: cracks(n, ["8E8264", "A69A7A", "C2B798", "5C5442", "443E30"], 0.3, 5),
+    "cosy_fire": lambda n: fire(n, ["C8521C", "F08A2C", "FCC04C", "FFF0B0"]),
+    "cosy_fire_item": lambda n: fire(n, ["C8521C", "F08A2C", "FCC04C", "FFF0B0"], True),
+    "bone_rug": lambda n: Tex(n, ["47564F", "607268", "D8CDB2", "7E9286"]).blotch([1, 1], 8, 8, 0.7).draw(
+        lambda x, y, c: 2 if x in (1, 14) or y in (1, 14) else 3 if (x + y) % 5 == 0 else None),
+    "knuckle_face_0": lambda n: Tex(n, ["DED5BC", "EAE3CF", "5AA4E8", "7FC4FF", "C0E2FF"]).blotch([1, 1], 5, 5, 0.4).draw(
+        lambda x, y, c: (4 if math.hypot(x - 7.5, y - 7.5) < 2.5 else 3 if math.hypot(x - 7.5, y - 7.5) < 4.2 else 2) if math.hypot(x - 7.5, y - 7.5) < 5.6 else None),
+    "knuckle_face_1": lambda n: Tex(n, ["DED5BC", "EAE3CF", "6F6A62"]).blotch([1, 1], 5, 5, 0.4).draw(
+        lambda x, y, c: 2 if 4 < x < 11 and y in (5, 6, 9, 10) else None),
+    "knuckle_face_2": lambda n: Tex(n, ["DED5BC", "EAE3CF", "2F3440"]).blotch([1, 1], 5, 5, 0.4).draw(
+        lambda x, y, c: 2 if abs(math.hypot(x - 7.5, y - 7.5) - 4) < 0.9 else None),
+    "skull_shell": lambda n: art(["A4987C", "C6BB9C", "DED5BC", "F0E9D6", "2F3440"], "................", "....111111......", "...12222221.....",
+                                 "..1233333321....", "..12333333321...", ".123333333321...", ".123333333321...", ".124433344321...", ".124433344321...",
+                                 "..12333333321...", "..1233443321....", "...12222221.....", "...1.1.1.1......", "................", "................", "................"),
+    "mandible": lambda n: art(["2F3440", "465060", "667280", "D2C8AB", "F0E9D6"], "................", "...00......00...", "..0110....0110..",
+                              "..0121....1210..", "..0122....2210..", "..0122....2210..", "...0123..3210...", "...0123..3210...", "....013..310....",
+                              "....0134431.....", ".....034430.....", "......0440......", "......0330......", ".......00.......", "................", "................"),
+    "ringing_vertebra": lambda n: art(["A4987C", "C6BB9C", "DED5BC", "F0E9D6", "7FC4FF", "C0E2FF"], "................", ".......11.......", ".......22.......",
+                                      "......1221......", ".11...1331...11.", ".1222233332222..", "..122334433221..", "...1234554321...", "...1234554321...",
+                                      "....12344321....", ".....133331.....", "......1221......", ".......11.......", "................", "................", "................"),
+    "bone_meal": lambda n: art(["A4987C", "C6BB9C", "DED5BC", "F0E9D6"], *["................"] * 6, ".......3........", "......323.......", ".....32233......",
+                               "....3223223.....", "...322322233....", "..12232232231...", ".1122322322211..", ".0111211211110..", "..00000000000...", "................"),
+    "bone_pick": lambda n: art(["7E7664", "C6BB9C", "DED5BC", "F0E9D6", "465060", "6A5C44"], "................", "....123321......", "...12333332.....",
+                               "..122....1332...", ".........5.332..", "........55..32..", ".......55....3..", "......55.....2..", ".....55......1..",
+                               "....55..........", "...55...........", "..55............", ".55.............", ".5..............", "................", "................"),
+    "bone_shovel": lambda n: art(["7E7664", "C6BB9C", "DED5BC", "F0E9D6"], "................", "...........122..", "..........12332.", ".........123332.",
+                                 "..........1332..", "..........11....", ".........00.....", "........00......", ".......00.......", "......00........",
+                                 ".....00.........", "....00..........", "...00...........", "..00............", "..0.............", "................"),
+    "helmet_skull": lambda n: art(["A4987C", "C6BB9C", "DED5BC", "F0E9D6", "2F3440"], "................", "................", "....122221......", "...12333321.....",
+                                  "..1233333321....", "..1233333321....", ".123333333321...", ".124433344321...", ".124433344321...", ".122222222221...",
+                                  ".12........21...", ".1..........1...", "................", "................", "................", "................"),
+    "blue_glass": lambda n: Tex(n, ["5AA4E868", "7FC4FF70", "B4DCFA98"]).blotch([4, 4], 4, 4, 0.3).draw(
+        lambda x, y, c: 2 if x in (0, 15) or y in (0, 15) or (x + y == 9 and 2 < x < 7) else None),
+    "bell_bone": lambda n: Tex(n, ["8FA8B4", "A4BAC4", "B8CCD4", "D0E0E4"]).blotch([2, 4, 4, 1.5], 5, 5, 0.25),
+    "clapper_socket": lambda n: vent(n, ["C9BE9F", "D3C9AC", "DDD4BA", "EEE8D6", "7E7664", "2F3440"], False),
+    "clapper_socket_full": lambda n: vent(n, ["C9BE9F", "D3C9AC", "DDD4BA", "EEE8D6", "5AA4E8", "C0E2FF"], True),
+    "bone_clapper": lambda n: strands(n, ["9CB4C0", "B4C8D2", "CCDCE2", "E8F2F4"]),
+    "unfinished_fist": lambda n: art(["A4987C", "C6BB9C", "DED5BC", "F0E9D6", "5AA4E8"], "................", "................", "...1221221221...",
+                                     "..123323323321..", "..123323323321..", "..122322322321..", "..111211211211..", "..133333333331..", "..122222222221..",
+                                     "...1222222221...", "....11111111....", ".....042240.....", ".....024420.....", ".....022220.....", "......0000......", "................"),
+    "open_hand": lambda n: art(["A4987C", "C6BB9C", "DED5BC", "F0E9D6", "7FC4FF"], "................", "......1..1......", "...1..2..2..1...", "...2..2..2..2...",
+                               "...2..3..3..2...", "...3..3..3..3...", ".1.3..3..3..3...", ".2.33333333333..", ".32.3334433333..", "..333344443332..",
+                               "...33344443332..", "....333443332...", ".....2222221....", "......12221.....", "......01110.....", "................"),
     # Particules et voile du gaz
     "steam": lambda n: puff(n, ["FFFFFF50", "FFFFFF88", "FFFFFFB0"]),
     "smoke": lambda n: puff(n, ["B8AE7C50", "C8BE8C80", "D6CEA0A0"], 7.4),
@@ -534,13 +606,13 @@ T = {
     "sulfur_crust": lambda n: soil(n, ["C6A82E", "D8BC3E", "E4CC52", "F0DE7A"], (2, 4, 4, 2)),
     "sulfur_geode": lambda n: Tex(n, ["B8921A", "D4AE26", "E8C63C", "F8E078", "FFF2B4"]).shards(16, [1, 2, 1, 3, 2, 0]).dots(4, 5),
     # Titans
-    "ossuary_rock": lambda n: stone(n, ["948A74", "A79D86", "B4AA93", "C4BBA4"]),
-    "bone_dust": lambda n: soil(n, ["C6BCA2", "D2C8AE", "DCD3BB", "E8E0CC"], (1.5, 5, 5, 2)),
-    "fossil_marl": lambda n: fossil(n, ["58554D", "66635A", "716D64", "7E7A70", "8E887A"]),
-    "marrow_glow": lambda n: glowing(n, ["B0A68E", "C2B8A0", "6FA8D8", "8FC4EE", "B4DCFA", "E2F4FF"], 0.4),
-    "petrified_bone": lambda n: strands(n, ["C0B698", "D2C9AC", "DED6BC", "ECE6D2"]),
-    "grave_slate": lambda n: beds(n, ["3C444E", "47505B", "525C68", "616C78"], 8),
-    "funeral_moss": lambda n: leafy(n, ["47564F", "53645C", "607268", "7E9286"]),
+    "ossuary_rock": lambda n: stone(n, ["2C2A2D", "383539", "444145", "544F51"]),
+    "bone_dust": lambda n: soil(n, ["544D42", "625A4D", "6F6658", "837866"], (1.5, 5, 5, 1.5)),
+    "fossil_marl": lambda n: fossil(n, ["4A3C32", "58483C", "655446", "766454", "C9B98E"]),
+    "marrow_glow": lambda n: glowing(n, ["383539", "444145", "2F7FD0", "4FA0F0", "8CCBFF", "DDF2FF"], 0.42),
+    "petrified_bone": lambda n: strands(n, ["C6B68A", "DCCFA6", "EADFBE", "F8F0D8"]),
+    "grave_slate": lambda n: beds(n, ["1C242E", "26303C", "303C4A", "3E4E5E"], 8),
+    "funeral_moss": lambda n: leafy(n, ["1C3836", "264844", "305852", "4C7A6E"]),
     # Désert
     "black_sandstone": lambda n: beds(n, ["28242E", "312C38", "3A3442", "464050"]),
     "black_sand": lambda n: soil(n, ["1C1A20", "24212A", "2C2832", "38333F"]),

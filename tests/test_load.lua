@@ -16,10 +16,13 @@ end)
 T.describe("blocs", function()
 	-- Blocs bâtis : un portail ne doit pas s'ouvrir dans une structure
 	local BUILT = { "mosaic_", "bath_valve", "travertine_seal", "stalactite", "stalagmite", "singing_", "canvas",
-		"cart_wheel", "notebook", "limescale", "copper_", "amber_glass", "smoked_glass", "white_glass", "syrup_",
+		"cart_wheel", "notebook", "limescale", "copper_", "amber_glass", "blue_glass", "smoked_glass", "white_glass",
+			"syrup_",
 			"brew_valve", "brass_hatch", "tasting_cup",
 			"retort",
-		"marsh_nest", "_puddle", "boss_chest", "_brick", "_polished", "_planks", "blue_torch", "cured_acid", "sulfur_gas$" }
+		"marsh_nest", "_puddle", "boss_chest", "_brick", "_polished", "_planks", "blue_torch", "cured_acid", "sulfur_gas$",
+		"marrow_lamp", "singing_bone", "bone_seal", "bone_nest", "burial_mound", "cosy_fire", "bone_rug", "knuckle_face",
+		"bell_bone", "bone_gate", "clapper", "pillar_bone", "last_chisel", "ghost_bone" }
 	local function is_built(name)
 		for _, part in ipairs(BUILT) do if name:find(part) then return true end end
 		return false
@@ -66,7 +69,7 @@ T.describe("créatures", function()
 		local function has(path) local f = io.open(T.root .. path) if f then f:close() end return f end
 		for name, def in pairs(env.mobs) do
 			count = count + 1
-			local boss = name == "netheraddons:lady_vitriol"
+			local boss = name:find("lady_vitriol") ~= nil or name:find("unfinished") ~= nil
 			T.ok(has("/models/" .. def.mesh), def.mesh)
 			T.ok(has("/textures/" .. def.textures[1][1]), def.textures[1][1])
 			for key, sound in pairs(def.sounds) do
@@ -82,7 +85,7 @@ T.describe("créatures", function()
 				T.eq(spawn.max_height, -5000)
 			end
 		end
-		T.eq(count, 5)
+		T.eq(count, 11)
 	end)
 	T.it("chaque son joué par le code existe", function()
 		local p = io.popen([[grep -rhoE 'sound_play."netheraddons_[a-z_]+"' "]] .. T.root .. [[/src"]])

@@ -10,6 +10,9 @@
 --   in_arena(site, pos)                vrai dans l'arène ; bed(site) où elle dort ; chest(site) où vient le coffre
 --   phases = { { from = 1, enter = fn, attacks = { nom, ... } }, ... }   de la plus haute part de PV à la plus basse
 --   attacks = { nom = { windup, tell(fight, boss), act(fight, boss), tick(fight, boss, dt), last, rest } }
+--   phase.peace : plus d'attaque ; attack.pick(fight) : quelle créature la porte
+--   boss.limb : un membre, hors barre de vie
+--   trophy : un objet, ou { fin = objet } quand M.win est appelée avec le nom d'une autre fin que « defeated »
 --   on_wake, on_tick, on_reset, on_victory, on_rebirth, on_death (renvoie vrai si le combat continue), loot, trophy
 
 local STEP = 0.25
@@ -104,11 +107,11 @@ return function(S, storage, structures, players, config)
 	end
 
 	-- Une ou plusieurs créatures portent la vie du boss (fight.parts)
-	function M.add_part(fight, pos, entity, health, size)
+	function M.add_part(fight, pos, entity, health, size, limb)
 		local obj = core.add_entity(pos, entity)
 		local boss = obj and obj:get_luaentity()
 		if not boss then return nil end
-		boss.health, boss.hp_full, boss.fight_key, boss.awake = health, health, fight.site.key, true
+		boss.health, boss.hp_full, boss.fight_key, boss.awake, boss.limb = health, health, fight.site.key, true, limb
 		obj:set_properties({ hp_max = 65535, static_save = false })
 		boss.prop = obj:get_properties()
 		if size then fight.def.resize(boss, size) end
@@ -118,7 +121,7 @@ return function(S, storage, structures, players, config)
 	local function is_there(boss) return boss.object and boss.object:get_pos() ~= nil and boss.health > 0 end
 	function M.health(fight)
 		local sum = 0
-		for _, boss in ipairs(fight.parts) do if is_there(boss) then sum = sum + boss.health end end
+		for _, boss in ipairs(fight.parts) do if is_there(boss) and not boss.limb then sum = sum + boss.health end end
 		return sum
 	end
 
@@ -166,17 +169,19 @@ return function(S, storage, structures, players, config)
 		save(site.key)
 	end
 
-	local function victory(fight, pos)
+	-- ending : nil pour une victoire ordinaire, ou le nom d'une autre issue
+	local function victory(fight, pos, ending)
 		local site, def, state = fight.site, fight.def, M.state(fight.site)
 		state.status, state.count = "defeated", state.count + 1
 		state.reborn = M.now() + config.boss_rebirth_days * 86400
-		state.winners = {}
+		state.winners, state.ending = {}, ending
 		for name in pairs(fight.players) do state.winners[name] = true end
 		finish(fight)
 		save(site.key)
 		core.set_node(def.chest(site), { name = "netheraddons:boss_chest" })
-		if def.on_victory then def.on_victory(site, pos) end
-		if netheraddons.on_discovery then netheraddons.on_discovery("boss_" .. site.kind, pos) end
+		if def.on_victory then def.on_victory(site, pos, ending) end
+		if netheraddons.on_discovery then netheraddons.on_discovery("boss_" .. site.kind .. (ending and "_" .. ending or ""),
+			pos) end
 	end
 
 	-- Appelé par la créature. Vrai si c'est bien la fin de cette créature-là.
@@ -185,8 +190,10 @@ return function(S, storage, structures, players, config)
 		if not fight then return end
 		for i, other in ipairs(fight.parts) do if other == boss then table.remove(fight.parts, i) break end end
 		if fight.def.on_death and fight.def.on_death(fight, boss, pos) then return end
-		if #fight.parts == 0 then victory(fight, pos) end
+		for _, other in ipairs(fight.parts) do if not other.limb then return end end
+		victory(fight, pos)
 	end
+	M.win = victory
 
 	local function next_attack(fight)
 		local list = fight.def.phases[fight.phase].attacks
@@ -197,13 +204,17 @@ return function(S, storage, structures, players, config)
 	end
 
 	-- Une seule attaque à la fois par combat, portée par une des créatures
+	-- Interrompt l'attaque en cours
+	function M.interrupt(fight, rest) fight.attack, fight.rest = nil, rest or 1 end
+
 	local function run_attack(fight, dt)
 		local current = fight.attack
 		if not current then
 			fight.rest = fight.rest - dt
-			if fight.rest > 0 or #fight.parts == 0 then return end
-			local boss = fight.parts[math.random(#fight.parts)]
+			if fight.rest > 0 or #fight.parts == 0 or fight.def.phases[fight.phase].peace then return end
 			local name = fight.forced or next_attack(fight)
+			local pick = fight.def.attacks[name].pick
+			local boss = pick and pick(fight) or fight.parts[math.random(#fight.parts)]
 			fight.forced = nil
 			current = { name = name, def = fight.def.attacks[name], boss = boss, time = 0 }
 			fight.attack = current
@@ -396,8 +407,9 @@ return function(S, storage, structures, players, config)
 			end
 		end
 		-- trophée : certain à la première victoire sur ce boss, puis une chance sur cinq
-		local won = "trophy:" .. def.kind .. ":" .. name
-		if storage:get_string(won) == "" or random:next(1, 5) == 1 then table.insert(items, 1, def.trophy) end
+		local trophy = type(def.trophy) == "table" and def.trophy[state.ending or "defeated"] or def.trophy
+		local won = "trophy:" .. def.kind .. (state.ending and "_" .. state.ending or "") .. ":" .. name
+		if storage:get_string(won) == "" or random:next(1, 5) == 1 then table.insert(items, 1, trophy) end
 		storage:set_string(won, "1")
 		return items
 	end

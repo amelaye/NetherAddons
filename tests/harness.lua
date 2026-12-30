@@ -85,6 +85,7 @@ function T.env(opts)
 	setmetatable(core, { __index = function(_, key)
 		if key:find("^register_") then return function() end end
 	end })
+	vector = { new = function(x, y, z) return { x = x, y = y, z = z } end }
 	mobs = {
 		register_mob = function(_, name, def) env.mobs[name] = def end,
 		spawn = function(_, def) env.spawns[def.name] = def end,

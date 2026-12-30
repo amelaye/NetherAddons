@@ -35,7 +35,7 @@ Le hasard vient toujours de la graine et d'une position (`dice`, `regions:hash`)
 Après tout changement d'allure, lancer `make apercu` et **regarder** `.run/apercu/planche.png` : les tests ne voient pas qu'une caverne est trop sombre.
 
 ## Un biome est fini quand
-- on le reconnaît sur une capture en niveaux de gris ;
+- on le reconnaît sur une capture en niveaux de gris : terrain sombre, sujets clairs, **jamais de brume** ;
 - son danger se comprend avant de blesser ;
 - il existe un moyen astucieux de traverser, pas seulement d'encaisser ;
 - le mode `/nether_ambiance doux` fonctionne ;

@@ -116,15 +116,7 @@ return function(S, base)
 		end })
 
 	-- Blocs taillés, avec dalles et escaliers
-	local function family(name, recipe_from, titles, sound, group)
-		local full = "netheraddons:" .. name
-		register(name, { description = titles[1], tiles = { { name = tex(name) } }, is_ground_content = false,
-			groups = table.copy(group), sounds = snd[sound] })
-		stairs.register_stair_and_slab("netheraddons_" .. name, full, group, { tex(name) }, titles[2], titles[3],
-			snd[sound], true, titles[4], titles[5])
-		core.register_craft({ output = full .. " 4",
-			recipe = { { recipe_from, recipe_from }, { recipe_from, recipe_from } } })
-	end
+	local function family(...) base.family(S, ...) end
 	local stone = { cracky = 3 }
 	family("sulfur_rock_polished", "netheraddons:sulfur_rock", { S("Roche soufrée polie"),
 		S("Escalier de roche soufrée polie"),

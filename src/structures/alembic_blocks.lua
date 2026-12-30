@@ -106,32 +106,6 @@ return function(kit)
 		sounds = base.snd.glass })
 
 	-- Nid : trois vagues au plus, puis il s'éteint. On peut le détruire.
-	register("marsh_nest", { description = S("Nid du marais"), tiles = { { name = tex("marsh_nest") } },
-		paramtype = "light",
-		light_source = 4, groups = { choppy = 2, crumbly = 2, not_in_creative_inventory = hidden },
-		drop = "netheraddons:sulfur_crystal 2", sounds = base.snd.dirt })
-	register("marsh_nest_spent", { description = S("Nid éteint"), tiles = { { name = tex("marsh_nest_spent") } },
-		groups = { choppy = 2, crumbly = 2, not_in_creative_inventory = hidden }, drop = "netheraddons:sulfur_crystal",
-		sounds = base.snd.dirt })
-	local WAVES = { "netheraddons:steam_toad", "netheraddons:gall_wraith", "netheraddons:steam_toad" }
-	core.override_item("netheraddons:marsh_nest", {
-		on_construct = function(pos) core.get_node_timer(pos):start(3) end,
-		on_timer = function(pos)
-			local near = false
-			for _, obj in ipairs(core.get_objects_inside_radius(pos, 7)) do near = near or obj:is_player() end
-			if not near then return true end
-			local meta = core.get_meta(pos)
-			local wave = meta:get_int("wave") + 1
-			meta:set_int("wave", wave)
-			local spot = core.find_node_near(pos, 2, { "air" })
-			if spot then core.add_entity(spot, WAVES[wave]) end
-			core.sound_play("netheraddons_squish", { pos = pos, gain = 1, max_hear_distance = 16 }, true)
-			if wave >= #WAVES then core.set_node(pos, { name = "netheraddons:marsh_nest_spent" }) return false end
-			core.get_node_timer(pos):start(20)
-			return false
-		end })
-	core.register_lbm({ name = "netheraddons:nests", label = "Nids du marais", nodenames = { "netheraddons:marsh_nest" },
-		run_at_every_load = true, action = function(pos)
-			if not core.get_node_timer(pos):is_started() then core.get_node_timer(pos):start(3) end
-		end })
+	base.nest(S, "marsh_nest", { S("Nid du marais"), S("Nid éteint") },
+		{ "netheraddons:steam_toad", "netheraddons:gall_wraith", "netheraddons:steam_toad" }, "netheraddons:sulfur_crystal 2")
 end

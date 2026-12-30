@@ -58,6 +58,5 @@ On n'écrit que dans `minp..maxp`. Le tampon déborde sur les voisins : y écrir
 **Décision : on garde le Nether déjà exploré.** Un chunk n'est généré qu'une fois, donc les biomes et les structures n'apparaissent que dans les zones jamais visitées. Aucune commande d'effacement n'est prévue. Une couture peut se voir à la limite entre ancien et nouveau.
 
 ## Ambiance
-- Brouillard et ciel par joueur, mis à jour toutes les 2 s, avec transition d'environ 3 s.
-- `climate_api` n'est pas sur le serveur : on utilise `set_sky` et `set_lighting`, en restaurant l'état précédent à la sortie. S'il est ajouté un jour, passer par lui.
-- Option joueur `/nether_ambiance doux` : moins de brouillard, pas de pulsation lumineuse ni de secousse.
+- **Pas de brume** (décision de l'administratrice, 30 décembre 2026) : le ciel et la vue du joueur ne sont pas touchés. L'ambiance vient des matières, de la lumière et des sons.
+- Option joueur `/nether_ambiance doux` : pas de vertige, de pulsation lumineuse ni de secousse.
