@@ -38,7 +38,7 @@ Des lieux moyens, sans boss, faits pour être contemplés, joués ou réparés. 
 | L'Orgue des Geysers | Marais | 48 × 48 × 48 | 98 % | 60 % | ~15 |
 | Le Berceau | Titans | 64 × 48 × 64 | 97 % | 40 % | ~15 |
 | Le Sablier | Désert | 48 × 48 × 48 | 98 % | 60 % | ~15 |
-| Le Manège Rouillé | Mécanique | 64 × 32 × 64 | 98 % | 60 % | ~15 |
+| Le Manège Rouillé | Mécanique | 64 × 32 × 64 | 72 % (mesuré) | 82 % | ~15 |
 | La Goutte | Entrailles | 48 × 48 × 48 | 98 % | 100 % | ~14 |
 | La Serre Blanche | Abysses | 64 × 32 × 64 | 98 % | 50 % | ~15 |
 

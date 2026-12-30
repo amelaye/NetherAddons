@@ -47,20 +47,49 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	-- À appeler dans `fit` avant une étape coûteuse : la recherche reprendra au passage suivant
 	kit.pause = coroutine.yield
 
-	-- Emprise d'un lieu : rien autour qui la gêne, et pas de roche à lave là où l'on dégage de l'air (de y0 à y1)
-	function kit.is_clear(minp, maxp, y0, y1)
-		for _, x in ipairs({ minp.x, maxp.x }) do for _, z in ipairs({ minp.z, maxp.z }) do
-			if not cave.can_carve(x, y0, z) or not cave.can_carve(x, y1, z) or not cave.is_safe(x, minp.y, z) then
+	-- Pour un lieu rond et large (rayon `round`), dont le socle s'arrête tout seul au-dessus du manteau (`kit.footing`).
+	-- Le sol du Nether est une croûte mince : neuf blocs dessous, c'est presque toujours le manteau. On lit donc le sol
+	-- lui-même, sur son tour et au milieu, où une butte ne doit pas l'enterrer.
+	function kit.is_level(round, x, y0, y1, z)
+		for i = 0, 11 do
+			local dx, dz = math.cos(i * math.pi / 6), math.sin(i * math.pi / 6)
+			local px, pz = floor(x + round * dx + 0.5), floor(z + round * dz + 0.5)
+			if not cave.can_carve(px, y0, pz) or not cave.can_carve(px, y1, pz) or not cave.is_safe(px, y0 - 3, pz) then
 				return false
 			end
-		end end
+			if i % 2 == 0 then
+				px, pz = floor(x + round * dx / 2 + 0.5), floor(z + round * dz / 2 + 0.5)
+				if not cave.is_air(px, y0 + 1, pz) or not cave.is_safe(px, y0 - 3, pz) then return false end
+			end
+		end
+		return cave.is_air(x, y0 + 1, z) and cave.is_safe(x, y0 - 3, z)
+	end
+	-- Profondeur du socle sous une colonne du plan, au plus `most` blocs : il comble les creux, jamais le manteau
+	function kit.footing(site, x, z, most)
+		local w = kit.world(site, x, 0, z)
+		for k = 1, most do if not cave.is_safe(w.x, w.y - k, w.z) then return k - 1 end end
+		return most
+	end
+
+	-- Emprise d'un lieu : rien autour qui la gêne, et pas de roche à lave là où l'on dégage de l'air (de y0 à y1)
+	function kit.is_clear(minp, maxp, y0, y1, round)
+		if round then
+			if not kit.is_level(round, (minp.x + maxp.x) / 2, y0, y1, (minp.z + maxp.z) / 2) then return false end
+		else
+			for _, x in ipairs({ minp.x, maxp.x }) do for _, z in ipairs({ minp.z, maxp.z }) do
+				if not cave.can_carve(x, y0, z) or not cave.can_carve(x, y1, z) or not cave.is_safe(x, minp.y, z) then
+					return false
+				end
+			end end
+		end
 		kit.pause()
 		if #lakes.list(minp, maxp) > 0 then return false end
 		kit.pause()
 		return #terraces.list(minp, maxp) == 0
 	end
 
-	-- Terrain à peu près plat sous une caverne assez haute. o : radius, tall, drop et rise (écarts de sol admis), below
+	-- Terrain à peu près plat sous une caverne assez haute. o : radius, tall, drop et rise (écarts de sol admis), below,
+	-- round (voir is_level)
 	function kit.fit_flat(x, top, z, rnd, o)
 		if not cave.is_air(x, top, z) then return nil end
 		local y = cave.floor_below(x, top, z, 80)
@@ -77,7 +106,7 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 		local reach = o.radius + 5
 		local minp = { x = x - reach, y = y - o.below, z = z - reach }
 		local maxp = { x = x + reach, y = y + o.tall, z = z + reach }
-		if not kit.is_clear(minp, maxp, y + 1, y + 8) then return nil end
+		if not kit.is_clear(minp, maxp, y + 1, y + 8, o.round) then return nil end
 		return { x = x, y = y, z = z, turn = floor(rnd(4) * 4), minp = minp, maxp = maxp }
 	end
 
@@ -169,13 +198,25 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 		return true
 	end
 
-	-- Vrai si les lieux autour d'un point sont déjà cherchés. Une boucle de jeu attend qu'ils le soient (M.live s'en
-	-- charge par tranches) : M.list finirait la recherche d'une traite, et figerait le serveur.
-	function M.is_ready(pos)
+	-- Une région peut-elle avoir un lieu qui touche cette zone ?
+	local function may_touch(cell, x0, z0, x1, z1)
+		local reach = SPREAD * regions.size + HALF + 2
+		return (small[cell.biome] or big[cell.biome]) ~= nil and cell.x + reach >= x0 and cell.x - reach <= x1
+			and cell.z + reach >= z0 and cell.z - reach <= z1
+	end
+
+	-- Vrai si les lieux à moins de `around` blocs d'un point sont déjà cherchés. Une boucle de jeu attend qu'ils le soient
+	-- (M.live s'en charge par tranches) : M.list finirait la recherche d'une traite, et figerait le serveur.
+	function M.is_ready(pos, around)
 		local stage = regions:stage_at(pos.x, pos.y, pos.z)
+		if not stage then return true end -- dans la croûte, aucun lieu
+		around = around or 0
 		local cx, cz = floor(pos.x / regions.size), floor(pos.z / regions.size)
 		for i = cx - 1, cx + 1 do for j = cz - 1, cz + 1 do
-			if not regions:cell(stage, i, j).sites then return false end
+			local cell = regions:cell(stage, i, j)
+			if not cell.sites and may_touch(cell, pos.x - around, pos.z - around, pos.x + around, pos.z + around) then
+				return false
+			end
 		end end
 		return true
 	end
@@ -187,16 +228,14 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 
 	-- Lieux qui touchent une zone
 	function M.list(minp, maxp)
-		local list = {}
-		local size, reach = regions.size, SPREAD * regions.size + HALF + 2
+		local list, size = {}, regions.size
 		for stage = 1, 3 do
 			local low, high = regions:stage_bounds(stage)
 			if maxp.y >= low and minp.y <= high then
 				for i = floor(minp.x / size) - 1, floor(maxp.x / size) + 1 do
 					for j = floor(minp.z / size) - 1, floor(maxp.z / size) + 1 do
 						local cell = regions:cell(stage, i, j)
-						if (small[cell.biome] or big[cell.biome]) and cell.x + reach >= minp.x and cell.x - reach <= maxp.x
-							and cell.z + reach >= minp.z and cell.z - reach <= maxp.z then
+						if may_touch(cell, minp.x, minp.z, maxp.x, maxp.z) then
 							for _, s in ipairs(M.sites(cell)) do
 								if terraces.touches(s, { minp = minp, maxp = maxp }) then list[#list + 1] = s end
 							end
@@ -365,20 +404,23 @@ return function(dir, regions, cave, lakes, terraces, base, craft)
 	function M.live(players)
 		for _, kind in pairs(kinds) do if kind.live then kind.live(players) end end
 		kit.start_upkeep(players)
-		-- Chercher à l'avance les lieux des régions voisines : sinon le premier chunk qui les touche attendrait
+		-- Chercher à l'avance les lieux des régions voisines : sinon le premier chunk qui les touche attendrait.
+		-- D'abord ceux qui peuvent toucher le joueur : boss, manège et rouages n'attendent qu'eux (M.is_ready).
 		players.register_watcher(function(_, state)
 			if not state.pos or not state.biome then return end
 			local size, stage = regions.size, regions:stage_at(state.pos.x, state.pos.y, state.pos.z)
 			local cx, cz = floor(state.pos.x / size), floor(state.pos.z / size)
 			local stop = core.get_us_time() + BUDGET
-			for i = cx - 1, cx + 1 do for j = cz - 1, cz + 1 do
+			for turn = 1, 2 do for i = cx - 1, cx + 1 do for j = cz - 1, cz + 1 do
 				local cell = regions:cell(stage, i, j)
-				while not cell.sites do
-					if core.get_us_time() > stop then return end
-					M.prepare(cell)
+				if (turn == 1) == may_touch(cell, state.pos.x, state.pos.z, state.pos.x, state.pos.z) then
+					while not cell.sites do
+						if core.get_us_time() > stop then return end
+						M.prepare(cell)
+					end
+					M.draw_ahead(state.pos, cell.sites, stop)
 				end
-				M.draw_ahead(state.pos, cell.sites, stop)
-			end end
+			end end end
 		end)
 	end
 

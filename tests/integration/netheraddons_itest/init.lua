@@ -262,8 +262,12 @@ core.after(0, function()
 					local zone, lava = {}, 0
 					for z = a.z, b.z do for y = a.y, b.y do for x = a.x, b.x do
 						local name = name_of(data[area:index(x, y, z)])
-						-- une source au repos dans la roche profonde est normale ; une coulée veut dire qu'on l'a ouverte
-						if name == "default:lava_flowing" then lava = lava + 1 end
+						-- une source au repos dans la roche profonde est normale ; une coulée veut dire qu'on l'a ouverte. Sauf
+						-- dans le manteau (bruit sous 0,42), où nous n'écrivons jamais : là, un donjon de nether peut avoir
+						-- son puits de lave au-dessus du vide.
+						if name == "default:lava_flowing" and nether.mapgen.get_cave_perlin_at({ x = x, y = y, z = z }) >= 0.42 then
+							lava = lava + 1
+						end
 						-- une eau qui coule peut différer d'un bloc selon l'ordre des calculs du moteur
 						zone[#zone + 1] = not name:find("_flowing$") and letter(name) or " "
 					end end end

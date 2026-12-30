@@ -27,7 +27,7 @@ return function(kit)
 			if state.count % 4 ~= 0 then return end
 			local far = vector.new(80, 60, 80)
 			-- la liste des lieux voisins ne change pas vite : une lecture toutes les cinq secondes
-			if not state.places and not kit.structures.is_ready(state.pos) then return end
+			if not state.places and not kit.structures.is_ready(state.pos, far.x) then return end
 			if state.count % 20 == 0 or not state.places then
 				state.places = {}
 				for _, s in ipairs(kit.structures.list(vector.subtract(state.pos, far), vector.add(state.pos, far))) do

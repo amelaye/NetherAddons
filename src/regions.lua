@@ -11,7 +11,8 @@ local Regions = {}
 Regions.__index = Regions
 
 -- À augmenter si le calcul change : les mondes existants auraient une couture (voir worldgen_guard.lua).
-M.ALGORITHM = 5 -- 2 : lacs déplacés ; 3 : grands sites ; 4 : désert, lieux tenus dans leur étage ; 5 : mécanique
+-- 2 : lacs déplacés ; 3 : grands sites ; 4 : désert, lieux tenus dans leur étage ; 5 : mécanique ; 6 : manège
+M.ALGORITHM = 6
 M.STAGES = 3
 M.CAP = 128 -- croûte pleine en haut et en bas, comme BLEND dans le mod nether
 

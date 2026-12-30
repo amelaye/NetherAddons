@@ -25,7 +25,6 @@ Une merveille peut être avancée dans le lot de son biome si le temps le permet
 Lots 2 à 6 codés le 30 décembre 2026.
 - **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite horloge`, `palais`, `nef` ou `alambic`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
 - **Lot 6, à regarder de près dans un vrai client :** la rotation du manège et des planètes, le sens des montures, les aiguilles, la taille des ordres de Zéro à l'écran. Les tests ne voient que le serveur.
-- **Lot 6, reste à régler :** le manège est rare (9 % des régions mécaniques, pour 35 % visés) : `fit` et `chance` dans `src/structures/carousel.lua`.
 - **Lot 6, à vérifier :** la force du Magnétare. Sa mesure dans `make itest` (partie `mecanique`) a passé puis échoué ; le test vient d'être réécrit et n'a pas été relancé jusqu'au bout.
 - **Ensuite :** lot 7, les Abysses, après un nouveau go.
 
@@ -84,3 +83,6 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-30 : un rivet fait 3 de dégâts et non 4 : une salve de six tuait un joueur immobile en pleine santé.
 - 2026-12-30 : une boucle de jeu ne lit les lieux que si `structures.is_ready` : sinon la recherche s'achevait d'une traite et figeait le serveur.
 - 2026-12-30 : fréquence de l'Horloge mesurée sur 120 régions : 41 %. Coût par chunk inchangé depuis le lot 5 (61 ms contre 61, même commande, 62 chunks).
+- 2026-12-30 : le manège se pose sur un sol lu sur son tour et en son milieu, et son socle s'arrête au-dessus du manteau (`round`, `kit.footing`). Mesuré dans le moteur sur deux graines et 415 régions mécaniques : 33 % en ont un, contre 12 % avant, avec beaucoup moins de sol au-dessus du vide ou sous une butte. La place des lieux mécaniques a donc changé : version 6 de la carte.
+- 2026-12-30 : `structures.is_ready` n'attend plus que les régions dont un lieu peut toucher le joueur, cherchées en premier. Après un redémarrage, le boss revient en 2 secondes au lieu de plus de 18. Elle plantait aussi dans la croûte du Nether, où il n'y a pas d'étage : corrigé et testé.
+- 2026-12-30 : une coulée de lave dans le manteau (bruit sous 0,42) ne compte plus comme un défaut dans `make itest`. Ce sont les puits des donjons de `nether`, vérifiés identiques sans aucun de nos lieux.

@@ -75,6 +75,30 @@ T.describe("structures", function()
 		T.eq(a, b)
 		T.ok(#a > 200, "trop peu de lieux : " .. a)
 	end)
+	T.it("prêt dès que les régions qui touchent le joueur sont cherchées ; dans la croûte, rien à attendre", function()
+		T.env({ cave = slope, seed = "11" })
+		local na = netheraddons
+		local regions, list = na.regions, na.structures
+		T.ok(list.is_ready({ x = 0, y = regions.ceiling - 40, z = 0 }), "croûte du haut")
+		T.ok(list.is_ready({ x = 0, y = regions.floor + 40, z = 0 }), "croûte du bas")
+		local home = regions:find_nearest("sulfur", 0, 0, 8)
+		local low, high = regions:stage_bounds(home.stage)
+		local pos = { x = home.x, y = math.floor((low + high) / 2), z = home.z }
+		T.ok(not list.is_ready(pos), "rien n'est encore cherché")
+		local cells, left = {}, 0
+		for i = -1, 1 do for j = -1, 1 do
+			local cell = regions:cell(home.stage, math.floor(pos.x / regions.size) + i, math.floor(pos.z / regions.size) + j)
+			local far = math.max(math.abs(cell.x - pos.x), math.abs(cell.z - pos.z))
+			if far <= 0.35 * regions.size + 61 then list.sites(cell) else cells[#cells + 1] = cell end
+		end end
+		T.ok(list.is_ready(pos), "les régions proches suffisent")
+		for _, cell in ipairs(cells) do if not cell.sites then left = left + 1 end end
+		T.ok(left > 0, "ce test ne prouve rien : tout était cherché")
+		-- et la lecture qui suit n'en cherche pas d'autre
+		list.site_at(pos)
+		for _, cell in ipairs(cells) do if not cell.sites then left = left - 1 end end
+		T.eq(left, 0)
+	end)
 	T.it("un lieu est vu depuis tous ses coins, et loin des lieux des régions voisines", function()
 		T.env({ cave = slope, seed = "11" })
 		local na, all = netheraddons, {}

@@ -1,7 +1,7 @@
 local T = ...
 
-local function env()
-	local e = T.env()
+local function env(opts)
+	local e = T.env(opts)
 	core.registered_nodes = setmetatable({}, { __index = function(_, name)
 		return e.nodes[name] or name == "air" and { walkable = false } or name:sub(1, 13) ~= "netheraddons:" and {} or nil
 	end })
@@ -196,8 +196,17 @@ T.describe("petits lieux mécaniques", function()
 		T.eq(tags.engine, 1) T.eq(tags.booth, 1)
 		T.eq(#netheraddons.structures.kinds.carousel.MOUNTS, 12)
 	end)
+	T.it("manège : le socle comble les creux et s'arrête au-dessus du manteau", function()
+		-- roche sûre partout, sauf à droite où le manteau commence cinq blocs sous la place
+		env({ cave = function(p) return p.x > 0 and p.y < -4 and 0.3 or 0.55 end })
+		local left, right = 0, 0
+		for _, c in ipairs(netheraddons.structures.plan(site_of("carousel", 27)).cells) do
+			if c.x > 0 then right = math.min(right, c.y) else left = math.min(left, c.y) end
+		end
+		T.eq(left, -8) T.eq(right, -4)
+	end)
 	T.it("serre, hôpital, gare, manège : bâtis dans leur emprise", function()
-		env()
+		env({ cave = function() return 0.55 end }) -- roche sûre : les socles descendent jusqu'au bout
 		-- rayon demandé à fit_flat, plus cinq : c'est l'emprise que les chunks voisins connaissent
 		for kind, r in pairs({ greenhouse = 16, hospital = 16, railless = 22, carousel = 26 }) do
 			local count = 0

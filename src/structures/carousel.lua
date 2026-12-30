@@ -8,7 +8,7 @@
 return function(kit)
 	local S = kit.S
 	local abs, floor, sqrt, cos, sin, pi, atan2 = math.abs, math.floor, math.sqrt, math.cos, math.sin, math.pi, math.atan2
-	local M = { biome = "mechanical", wonder = true, chance = 0.6, half = 27, tries = 1500, now = os.time }
+	local M = { biome = "mechanical", wonder = true, chance = 0.82, half = 27, tries = 1500, now = os.time }
 	local TURN, ROWS, DAYS, COST = 12, 7, 7, 3 -- secondes par tour ; rangées d'ampoules ; durée ; composants
 	local STAGE = 9 -- rayon du plateau
 	local PART, OFF, ON = "netheraddons:ancient_component", "netheraddons:fair_engine", "netheraddons:fair_engine_on"
@@ -59,8 +59,19 @@ return function(kit)
 			.. S("Bon pour un dimanche"), inventory_image = "netheraddons_fair_token.png" })
 
 	-- Place et plan --------------------------------------------------------------------------------------------------
+	-- Les deux stands et le train fantôme, un bloc plus large, lus tous les trois blocs : là, le plan creuse. Jamais
+	-- contre de la roche à lave.
+	local ROOMS = { { -20, 0, -4, -14, 6, 5 }, { 14, 0, -4, 20, 6, 5 }, { -9, 0, -23, 9, 9, -14 } }
 	function M.fit(x, top, z, rnd)
-		return kit.fit_flat(x, top, z, rnd, { radius = 21, tall = 23, drop = 9, rise = 6, below = 9 })
+		local site = kit.fit_flat(x, top, z, rnd, { radius = 21, tall = 23, drop = 9, rise = 6, below = 9, round = 24 })
+		if not site then return nil end
+		for _, b in ipairs(ROOMS) do
+			for lx = b[1], b[4], 3 do for ly = b[2], b[5], 3 do for lz = b[3], b[6], 3 do
+				local w = kit.world(site, lx, ly, lz)
+				if not kit.cave.can_carve(w.x, w.y, w.z) then return nil end
+			end end end
+		end
+		return site
 	end
 	-- Une ampoule de la rangée n : une sur dix brille encore
 	local function bulb(p, x, y, z, row, string_f)
@@ -91,13 +102,15 @@ return function(kit)
 	end
 
 	function M.build(p)
-		p:draw(-25, -8, -25, 25, 0, 25, function(x, y, z)
+		for x = -24, 24 do for z = -24, 24 do
 			local d = sqrt(x * x + z * z)
-			if y < 0 then return d < 23 + (y < -3 and 1 or 0) and "slag_rock" or nil end
-			if d > 23 then return end
+			for y = 1, d < 24 and kit.footing(p.site, x, z, 8) or 0 do
+				if y > 3 or d < 23 then p:set(x, -y, z, "slag_rock") end
+			end
 			local ray = atan2(z, x) / (2 * pi) * 16 % 1
-			return d < 21 and (d % 5 < 1 and "hour_plate" or ray < 0.5 and "clock_floor" or "old_wood") or "cog_gravel"
-		end)
+			if d < 21 then p:set(x, 0, z, d % 5 < 1 and "hour_plate" or ray < 0.5 and "clock_floor" or "old_wood")
+			elseif d <= 23 then p:set(x, 0, z, "cog_gravel") end
+		end end
 		-- plateau : deux marches, une couronne d'ampoules
 		p:draw(-11, 1, -11, 11, 1, 11, function(x, _, z)
 			local d = sqrt(x * x + z * z)
