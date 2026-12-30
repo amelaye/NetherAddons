@@ -347,11 +347,351 @@ function parts.lieux(player)
 	end
 end
 
+-- L'Alambic Noyé -----------------------------------------------------------------------------------------------------
+local bosses, alembic = na.bosses, na.structures.kinds.alembic
+local function find_alembic()
+	local home = na.regions:find_nearest("sulfur", 0, 0, 8)
+	for reach = 0, 5 do for i = -reach, reach do for j = -reach, reach do
+		for _, s in ipairs(na.structures.sites(na.regions:cell(1, home.cx + i, home.cz + j))) do
+			if s.kind == "alembic" then return s end
+		end
+	end end end
+end
+-- Le lieu, généré, et le joueur sur le quai
+local function visit(player, load_only)
+	local s, ready = find_alembic(), false
+	check(s ~= nil, "un Alambic trouvé")
+	na.structures.with_site(s, function() ready = true end)
+	while not ready do wait(0.2) end
+	local function to(x, y, z, p)
+		p = p or player
+		p:set_pos(vector.offset(na.structures.world(s, x, y, z), 0, -0.45, 0))
+		p:set_hp(20)
+	end
+	if not load_only then to(0, 4, 24) end
+	wait(1.5)
+	return s, to
+end
+local function click(pos, player)
+	return core.registered_nodes[core.get_node(pos).name].on_rightclick(pos, core.get_node(pos), player, ItemStack(""))
+end
+local function count(s, names)
+	return #core.find_nodes_in_area(s.minp, { x = s.maxp.x, y = s.y + 46, z = s.maxp.z }, names)
+end
+local function wake(player, s, to)
+	to(0, 3, 8)
+	local cup = na.structures.world(s, 0, 3, 6)
+	wait(0.6)
+	click(cup, player)
+	wait(0.3)
+	local early = bosses.fights[s.key] ~= nil
+	click(cup, player)
+	wait(0.5)
+	return bosses.fights[s.key], early
+end
+
+function parts.alambic(player)
+	local s, to = visit(player)
+	local missing, total, odd = 0, 0, ""
+	for _, cell in ipairs(na.structures.plan(s).cells) do
+		total = total + 1
+		local got, want = core.get_node(cell).name, core.registered_nodes[cell[6]]
+		local living = got:find("flowing") or got:find("geyser") or got:find("nest") or want.walkable == false
+			and got == "air"
+		if got ~= cell[6] and not living then
+			missing, odd = missing + 1, cell[6] .. " -> " .. got
+		end
+	end
+	check(missing < total * 0.02, ("bâti complet : %d écarts sur %d blocs %s"):format(missing, total, odd))
+	local full = 0
+	for _, c in ipairs(na.structures.plan(s).chests) do
+		if not core.get_meta(c.pos):get_inventory():is_empty("main") then full = full + 1 end
+	end
+	check(full == 2, "deux coffres garnis : " .. full)
+	check(count(s, { "default:lava_flowing" }) == 0, "aucune coulée de lave")
+
+	-- Brume écartée, Dame endormie, arène protégée
+	check(soon(function() return (player:get_sky(true).fog or {}).fog_distance == 130 end),
+		"la brume s'écarte près du site")
+	local function lady()
+		for _, obj in ipairs(core.get_objects_inside_radius(na.structures.world(s, 0, 4, 0), 12)) do
+			local e = obj:get_luaentity()
+			if e and e.name == n("lady_vitriol") then return e, obj end
+		end
+	end
+	check(soon(lady), "la Dame dort au fond de la fiole")
+	local e, obj = lady()
+	local health = e.health
+	obj:punch(player, 5, { full_punch_interval = 1, damage_groups = { fleshy = 50 } }, vector.new(0, 0, 1))
+	check(e.health == health, "endormie, elle ne craint rien")
+	check(core.is_protected(na.structures.world(s, 5, 3, 0), "essai"), "arène protégée")
+	check(not core.is_protected(na.structures.world(s, 0, 29, 0), "essai"), "le reste du site ne l'est pas")
+
+	-- Écoutille fermée tant que le verre est sombre, puis les trois vannes
+	local hatch = na.structures.world(s, 0, 3, 13)
+	hatch = core.find_node_near(hatch, 3, { n("brass_hatch") }, true)
+	check(hatch ~= nil, "l'écoutille existe")
+	click(hatch, player)
+	check(core.get_node(hatch).name == n("brass_hatch"), "écoutille : fermée de l'extérieur au début")
+	for i, tube in ipairs(alembic.TUBES) do
+		click(na.structures.world(s, unpack(tube.valve)), player)
+		local ok = soon(function()
+			for _, c in ipairs(alembic.bore(i)) do
+				if core.get_node(na.structures.world(s, c[1], c[2], c[3])).name:find("syrup") then return false end
+			end
+			return true
+		end)
+		check(ok, "vanne " .. i .. " : le serpentin est vide")
+	end
+	check(soon(function() return core.get_node(na.structures.world(s, 11, 18, 0)).name ~= n("smoked_glass") end)
+		and soon(function() return count(s, { n("smoked_glass") }) == 0 end), "la Grande Fiole s'éclaircit")
+	click(hatch, player)
+	check(core.get_node(hatch).name == n("brass_hatch_open"), "écoutille : s'ouvre ensuite")
+	check(soon(function() return core.get_node(hatch).name == n("brass_hatch") end), "écoutille : se referme seule")
+
+	-- Le toboggan : entrer dans le serpentin rouge mène à la Nef, sans blessure
+	for i in ipairs(alembic.TUBES) do
+		local axis = alembic.axis(i)
+		to(axis[2][1], axis[2][2], axis[2][3])
+		wait(0.5)
+		local k, tries = 2, 0
+		while k < #axis - 2 and tries < 90 do
+			local goal, p = na.structures.world(s, unpack(axis[k])), player:get_pos()
+			local dx, dz = goal.x - p.x, goal.z - p.z
+			local far = math.sqrt(dx * dx + dz * dz)
+			if far < 1.6 then k = k + 1 else
+				local v = player:get_velocity()
+				player:add_velocity({ x = dx / far * 4 - v.x, y = 0, z = dz / far * 4 - v.z })
+				wait(0.1)
+				tries = tries + 1
+			end
+		end
+		check(k >= #axis - 2 and player:get_hp() >= 18, ("serpentin %d : on y glisse jusqu'au bout (%d/%d, %d PV)"):format(i,
+			k, #axis, player:get_hp()))
+	end
+end
+
+function parts.combat(player)
+	local s, to = visit(player)
+	soon(function() return not bosses.state(s).dirty end)
+	local fight, early = wake(player, s, to)
+	check(not early, "un seul geste ne la réveille pas")
+	check(fight ~= nil and bosses.state(s).status == "fight", "deux gestes la réveillent")
+	check(math.abs(fight.full - 320) < 1, "320 PV pour un joueur : " .. fight.full)
+	check(soon(function() return bosses.bars[player:get_player_name()] ~= nil end), "barre de vie affichée")
+
+	-- Chaque attaque : annonce, puis dommages supportables
+	local function try(name, prepare)
+		soon(function() return fight.attack == nil end)
+		-- les flaques d'avant fausseraient la mesure
+		for _, p in ipairs(core.find_nodes_in_area(s.minp, { x = s.maxp.x, y = s.y + 20, z = s.maxp.z },
+			{ n("vitriol_puddle") })) do core.remove_node(p) end
+		fight.forced, fight.rest = name, 0
+		if prepare then prepare() end
+		player:set_hp(20)
+		soon(function() return fight.attack and fight.attack.name == name end)
+		fight.last_warning = nil
+		local safe = 20
+		while fight.attack and not fight.last_warning do
+			safe = player:get_hp()
+			wait(0.05)
+		end
+		local told = fight.last_warning or 0
+		local lowest = 20
+		for _ = 1, 45 do
+			wait(0.1)
+			if not fight.attack then fight.rest = 1 end -- une seule attaque à la fois : pas la suivante
+			lowest = math.min(lowest, player:get_hp())
+		end
+		check(told >= 0.8 and safe == 20, ("%s : annoncée %.1f s à l'avance"):format(name, told))
+		check(lowest < 20 and lowest > 4, ("%s : touche sans tuer (reste %d PV)"):format(name, lowest))
+	end
+	try("spit", function() to(6, 3, 0) end)
+	-- entre elle et le centre, pour ne pas finir derrière le verre
+	local function before_her(blocks)
+		local p, center = fight.parts[1].object:get_pos(), na.structures.world(s, 0, 3, 0)
+		local to_center = vector.new(center.x - p.x, 0, center.z - p.z)
+		if vector.length(to_center) < 0.5 then to_center = vector.new(1, 0, 0) end
+		player:set_pos(vector.add(vector.new(p.x, center.y, p.z), vector.multiply(vector.normalize(to_center), blocks)))
+	end
+	try("breath", function() before_her(4) end)
+	try("charge", function() before_her(5) end)
+
+	-- Offrandes
+	local function offer(item)
+		soon(function() return fight.attack == nil and (fight.full_belly or 0) <= 0 and not fight.taste end)
+		fight.full_belly = 0
+		player:set_wielded_item(item)
+		player:set_hp(20)
+		fight.parts[1]:on_rightclick(player)
+	end
+	offer("nether:glowstone")
+	check(fight.stunned and player:get_wielded_item():is_empty(), "la lumière l'aveugle")
+	fight.stunned, fight.rest = nil, 0.5
+	fight.full_belly = 0
+	offer("default:obsidian")
+	check(soon(function() return fight.stunned end) and fight.rest >= fight.stunned - 0.3,
+		"l'obsidienne : sa charge l'assomme, et elle n'attaque pas pendant ce temps")
+	fight.stunned, fight.rest = nil, 0.5
+	offer("default:coal_lump")
+	local before = fight.parts[1].health
+	check(soon(function() return fight.parts[1].health < before - 10 end), "le charbon explose dans son souffle")
+	fight.full_belly = 0
+	offer("default:ice")
+	check(soon(function() return count(s, { n("frozen_puddle") }) > 0 end), "la glace gèle ses flaques")
+
+	-- Deuxième phase : l'acide monte, les vannes le font redescendre
+	to(13, 8, 0)
+	fight.parts[1].health = fight.full * 0.55
+	check(soon(function() player:set_hp(20) return fight.flood == 4 end), "l'acide monte de quatre blocs")
+	check(core.get_node(na.structures.world(s, 9, 6, 0)).name == n("acid_source")
+		or core.get_node(na.structures.world(s, 0, 6, 9)).name == n("acid_source"), "l'arène est noyée")
+	check(core.get_node(na.structures.world(s, 13, 8, 0)).name ~= n("acid_source"), "la coursive reste au sec")
+	check(soon(function() return fight.parts[1].object:get_pos().y > s.y + 4.5 end), "la Dame flotte")
+	click(na.structures.world(s, 9, 8, 9), player)
+	check(soon(function() player:set_hp(20) return fight.flood == 0 end), "une vanne vide l'arène")
+
+	-- Arène vide trente secondes : elle se rendort, et rien ne traîne
+	player:set_pos(na.structures.world(s, 0, 4, 26))
+	fight.empty = 24
+	check(soon(function() return bosses.state(s).status == "sleep" end), "arène vide : elle se rendort")
+	check(soon(function() return not bosses.state(s).dirty end), "l'arène est remise en ordre")
+	check(#core.find_nodes_in_area(na.structures.world(s, 0, 3, 0), na.structures.world(s, 8, 6, 0),
+		{ n("acid_source") }) == 0, "plus d'acide dans l'arène")
+	check(bosses.bars[player:get_player_name()] == nil, "la barre de vie a disparu")
+
+	-- Créature supprimée par le jeu : jamais une victoire
+	fight = wake(player, s, to)
+	check(fight ~= nil, "elle se réveille de nouveau")
+	fight.parts[1].object:remove()
+	check(soon(function() return bosses.state(s).status == "sleep" end) and bosses.state(s).count == 0,
+		"créature disparue : pas de victoire")
+end
+
+function parts.victoire(player)
+	local s, to = visit(player)
+	local name = player:get_player_name()
+	soon(function() return not bosses.state(s).dirty end)
+	local fight = wake(player, s, to)
+	-- passer par la deuxième phase : l'acide doit avoir disparu à la victoire
+	fight.parts[1].health = fight.full * 0.5
+	soon(function() player:set_hp(20) return fight.flood == 4 end)
+	fight.parts[1].health = fight.full * 0.2
+	check(soon(function() player:set_hp(20) return #fight.parts == 3 end), "elle se divise en trois")
+	local function kill(boss)
+		boss.health = 1
+		boss.object:punch(player, 5, { full_punch_interval = 1, damage_groups = { fleshy = 60 } }, vector.new(0, 0, 1))
+	end
+	kill(fight.parts[1])
+	wait(0.4)
+	check(#fight.parts == 2 and fight.fuse, "une tombe : quinze secondes pour les autres")
+	fight.fuse = 1
+	local left = bosses.health(fight)
+	check(soon(function() player:set_hp(20) return #fight.parts == 1 end), "trop tard : elles fusionnent")
+	check(math.abs(bosses.health(fight) - left - 0.1 * fight.full) < 25, "et regagnent 10 % de vie")
+	fight.regrouped = 1
+	check(soon(function() player:set_hp(20) return #fight.parts == 3 end), "puis elle se divise encore")
+	for _ = 1, 3 do kill(fight.parts[1]) wait(0.3) end
+	local state = bosses.state(s)
+	check(state.status == "defeated" and state.count == 1, "les trois tombées à temps : victoire")
+	check(bosses.fights[s.key] == nil and bosses.bars[name] == nil, "combat clos, barre retirée")
+	check(soon(function() return count(s, { n("acid_source") }) == 0 end) or count(s, { n("acid_source") }) < 40,
+		"le lac n'est plus acide (" .. count(s, { n("acid_source") }) .. " restes)")
+	check(soon(function() return count(s, { n("amber_glass"), n("smoked_glass") }) == 0 end),
+		"les fioles s'allument en blanc")
+	check(not core.is_protected(na.structures.world(s, 5, 3, 0), "essai"), "l'arène n'est plus protégée")
+	check(#core.find_nodes_in_area(na.structures.world(s, -8, 3, 0), na.structures.world(s, 8, 6, 8),
+		{ n("acid_source") }) == 0, "plus d'acide autour du coffre")
+	-- un joueur s'installe dans l'arène vide
+	local home = na.structures.world(s, -6, 3, 2)
+	core.set_node(home, { name = "default:chest" })
+	core.get_meta(home):get_inventory():add_item("main", "default:diamond")
+
+	-- Coffre : le sien, une seule fois ; trophée certain
+	local chest = alembic and na.structures.world(s, 5, 3, -5)
+	check(core.get_node(chest).name == n("boss_chest"), "le coffre du vainqueur apparaît")
+	local inv = bosses.open_chest(s, player)
+	check(inv and inv:contains_item("main", n("vitriol_vial")), "la Fiole de Vitriol y est")
+	inv:remove_item("main", n("vitriol_vial"))
+	core.detached_inventories["netheraddons:boss_" .. name].on_take(inv)
+	inv = bosses.open_chest(s, player)
+	check(not inv:contains_item("main", n("vitriol_vial")) and not inv:is_empty("main"), "rouvert : pas de doublon")
+	state.winners = {}
+	check(bosses.open_chest(s, player) == nil, "le coffre refuse qui n'a pas combattu")
+
+	-- La fiole : propulse son lanceur
+	to(0, 3, 0)
+	wait(0.5)
+	local field = core.add_entity(player:get_pos(), n("vitriol_field")):get_luaentity()
+	field.thrower = name
+	local top, base = 0, player:get_pos().y
+	for _ = 1, 15 do wait(0.1) top = math.max(top, player:get_pos().y - base) end
+	check(top > 3, ("fiole : la flaque propulse à %.1f blocs"):format(top))
+
+	-- Renaissance : jamais avec un joueur à côté, puis tout revient
+	local later = os.time() + 8 * 86400
+	bosses.now = function() return later end
+	wait(3)
+	check(bosses.state(s).status == "defeated", "pas de renaissance sous les yeux d'un joueur")
+	player:set_pos({ x = 0, y = 60, z = 0 })
+	check(soon(function() return bosses.state(s).status == "sleep" end), "sept jours plus tard, elle est de retour")
+	wait(3)
+	to(0, 4, 26)
+	wait(2)
+	check(soon(function() return count(s, { n("mineral_water_source") }) < 60 and count(s, { n("white_glass") }) == 0 end),
+		"lac et verres d'origine")
+	check(count(s, { n("syrup_red"), n("syrup_yellow"), n("syrup_green") }) > 100, "les serpentins sont pleins")
+	check(core.get_node(home).name == "default:chest" and core.get_meta(home):get_inventory():contains_item("main",
+		"default:diamond"), "le coffre d'un joueur dans l'arène est épargné")
+	check(soon(function() return core.get_node(chest).name == "air" end), "le coffre est parti "
+		.. core.get_node(chest).name)
+end
+
+-- Quatre vrais joueurs, puis arrêt du serveur en plein combat
+function parts.quatre(player)
+	check(soon(function() return #core.get_connected_players() == 4 end) or soon(function()
+		return #core.get_connected_players() == 4 end), "quatre joueurs connectés : " .. #core.get_connected_players())
+	local s, to = visit(player)
+	soon(function() return not bosses.state(s).dirty end)
+	local fight = wake(player, s, to)
+	check(math.abs(fight.full - 320) < 1, "réveillée par un seul : 320 PV")
+	fight.parts[1].health = 160
+	local others = core.get_connected_players()
+	for i, p in ipairs(others) do to(5 * math.cos(i * 1.6), 3, 5 * math.sin(i * 1.6), p) end
+	check(soon(function()
+		for _, p in ipairs(others) do p:set_hp(20) end
+		return math.abs(fight.full - 800) < 1
+	end), "quatre combattants : 800 PV (" .. fight.full .. ")")
+	check(math.abs(bosses.health(fight) / fight.full - 0.5) < 0.03, "les renforts ne la soignent pas")
+	local bars = 0
+	wait(0.5)
+	for _ in pairs(bosses.bars) do bars = bars + 1 end
+	check(bars == 4, "quatre barres de vie : " .. bars)
+	-- dix secondes de combat réel, en se soignant : aucune erreur, coût mesuré
+	local worst = 0
+	for _ = 1, 50 do
+		for _, p in ipairs(others) do p:set_hp(20) end
+		wait(0.2)
+		worst = math.max(worst, core.get_server_max_lag() or 0)
+	end
+	log(("LAG au pire %.2f s"):format(worst))
+	check(bosses.state(s).status == "fight", "le combat dure")
+end
+function parts.reprise(player)
+	local s = visit(player)
+	check(bosses.fights[s.key] == nil, "après un redémarrage, aucun combat en cours")
+	check(bosses.state(s).status == "sleep" and bosses.state(s).count == 0, "ni victoire ni combat : elle dort")
+	check(soon(function() return not bosses.state(s).dirty end), "l'arène est remise en ordre")
+end
+
+local started = false
 core.register_on_joinplayer(function(player)
+	if started then return end
+	started = true
 	run(function()
 		wait(1)
 		local part = core.settings:get("na_joueur")
-		if part == "lieux" then parts.lieux(player) else parts[part](player, scene(player)) end
+		if part == "marais" or part == "creatures" then parts[part](player, scene(player)) else parts[part](player) end
 		log("FIN : " .. failures .. " échec(s)")
 		core.request_shutdown()
 	end)

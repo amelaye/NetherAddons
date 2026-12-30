@@ -19,6 +19,7 @@ read_globals = {
 		mapgen = { other_fields = true, fields = { decorate_dungeons = { read_only = false } } },
 	} },
 }
+files["src/bosses/engine.lua"] = { globals = { "core" } } -- surcharge voulue de core.is_protected
 files["tests/"] = { globals = { "core", "nether", "netheraddons", "default", "mobs", "stairs", "vector" } }
 files["tools/netheraddons_apercu/"] = { globals = { "core" } }
 files["tests/integration/"] = { globals = { "core" } }

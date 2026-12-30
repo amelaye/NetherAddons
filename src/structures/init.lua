@@ -12,21 +12,25 @@ local TRIES = 640 -- endroits essayés par lieu ; presque tous sont écartés d�
 local SLICE = 8 -- essais entre deux pauses de la recherche
 local BUDGET = 6000 -- microsecondes de recherche en avance, par joueur et par quart de seconde
 local APART = 70 -- distance minimale entre deux lieux
-local HALF = 19 -- demi-emprise maximale d'une petite structure
+local HALF = 41 -- demi-emprise du plus grand des lieux
 
 return function(dir, regions, cave, lakes, terraces, base)
 	local S = core.get_translator("netheraddons")
 	local M = {}
-	local kit = { S = S, regions = regions, cave = cave, lakes = lakes, terraces = terraces, base = base }
+	local kit = { S = S, structures = M, regions = regions, cave = cave, lakes = lakes, terraces = terraces, base = base }
 	dofile(dir .. "blocks.lua")(kit)
+	dofile(dir .. "alembic_blocks.lua")(kit)
 	local Plan = dofile(dir .. "plan.lua")(regions)
-	local kinds, small = {}, {}
+	local kinds, small, big = {}, {}, {} -- small, big : noms des lieux par biome
+	kit.world = Plan.world
 	for _, name in ipairs({ "baths", "caravan", "maw" }) do
 		kinds[name] = dofile(dir .. name .. ".lua")(kit)
 		local biome = kinds[name].biome
 		small[biome] = small[biome] or {}
 		table.insert(small[biome], name)
 	end
+	kinds.alembic = dofile(dir .. "alembic.lua")(kit)
+	big[kinds.alembic.biome] = "alembic"
 	M.kinds = kinds
 
 	-- À appeler dans `fit` avant une étape coûteuse : la recherche reprendra au passage suivant
@@ -47,13 +51,14 @@ return function(dir, regions, cave, lakes, terraces, base)
 
 	local function overlaps(a, list)
 		for _, b in ipairs(list) do
-			if (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2 < APART * APART then return true end
+			local apart = kinds[b.kind].apart or APART
+			if (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2 < apart * apart then return true end
 		end
 	end
 
 	-- Un lieu reste près du centre de sa région (M.list compte dessus) et loin des régions voisines : ses voisins, qui
 	-- l'ignorent, ne peuvent donc pas bâtir au même endroit.
-	local function belongs(site, cell)
+	local function belongs(site, cell, margin)
 		local reach = SPREAD * regions.size
 		if math.abs(site.x - cell.x) > reach or math.abs(site.z - cell.z) > reach then return false end
 		for i = cell.cx - 2, cell.cx + 2 do for j = cell.cz - 2, cell.cz + 2 do
@@ -61,7 +66,7 @@ return function(dir, regions, cave, lakes, terraces, base)
 			if o ~= cell then
 				local gap = math.sqrt((o.x - cell.x) ^ 2 + (o.z - cell.z) ^ 2)
 				local border = ((o.x - site.x) ^ 2 + (o.z - site.z) ^ 2 - (cell.x - site.x) ^ 2 - (cell.z - site.z) ^ 2) / (2 * gap)
-				if border < APART / 2 then return false end
+				if border < (margin or APART / 2) then return false end
 			end
 		end end
 		return true
@@ -80,9 +85,14 @@ return function(dir, regions, cave, lakes, terraces, base)
 		local salt = 700000 + cell.stage * 100000
 		local first = floor(regions:hash(salt, cell.cx, cell.cz) * #choices)
 		local wanted = regions:hash(salt + 1, cell.cx, cell.cz) < 0.5 and 2 or 3
-		for i = 0, #choices - 1 do
-			if #list >= wanted then break end
-			local name = choices[(first + i) % #choices + 1]
+		-- Le grand site d'abord, puis les petits, qui l'évitent
+		local names, grand = {}, big[cell.biome]
+		for i = 1, #choices do names[i] = choices[(first + i - 1) % #choices + 1] end
+		if grand and regions:hash(salt + 2, cell.cx, cell.cz) < kinds[grand].chance then names[0] = grand end
+		for i = names[0] and 0 or 1, #choices do
+			if #list >= wanted + (list[1] and kinds[list[1].kind].big and 1 or 0) then break end
+			local name = names[i]
+			local margin = kinds[name].half and kinds[name].half + APART / 2
 			local x, y, z
 			for try = 1, kinds[name].tries or TRIES do
 				local function rnd(k) return regions:hash(salt + 10 + (i * 10000 + try) * 16 + k, cell.cx, cell.cz) end
@@ -90,8 +100,9 @@ return function(dir, regions, cave, lakes, terraces, base)
 				z = floor(cell.z + (rnd(2) - 0.5) * 2 * SPREAD * regions.size)
 				y = floor(low + 40 + rnd(3) * (high - low - 80))
 				-- le tri gratuit d'abord : lire la caverne coûte bien plus cher
-				local site = belongs({ x = x, z = z }, cell) and near_biome(x, z, cell) and kinds[name].fit(x, y, z, rnd)
-				if site and belongs(site, cell) and site.y > low + 20 and site.y < high - 30 and not overlaps(site, list) then
+				local site = belongs({ x = x, z = z }, cell, margin) and near_biome(x, z, cell) and kinds[name].fit(x, y, z, rnd)
+				if site and belongs(site, cell, margin) and site.y > low + 20 and site.y < high - 30 and not overlaps(site,
+					list) then
 					site.kind, site.cell, site.seed = name, cell, floor(rnd(15) * 1000000)
 					site.key = name .. ":" .. site.x .. "," .. site.y .. "," .. site.z
 					list[#list + 1] = site
@@ -149,6 +160,14 @@ return function(dir, regions, cave, lakes, terraces, base)
 		for _, s in ipairs(M.list(pos, pos)) do if not kind or s.kind == kind then return s end end
 	end
 
+	-- Grand site dont le centre est à moins de `reach` blocs, ou nil
+	function M.big_near(pos, reach)
+		for _, s in ipairs(M.list(vector.offset(pos, -reach, -reach, -reach), vector.offset(pos, reach, reach, reach))) do
+			if kinds[s.kind].big
+				and (s.x - pos.x) ^ 2 + (s.y + 20 - pos.y) ^ 2 + (s.z - pos.z) ^ 2 < reach * reach then return s end
+		end
+	end
+
 	-- Vrai si un point est dans l'emprise d'un lieu (arrivée des portails)
 	function M.covers(x, y, z) return M.site_at({ x = x, y = y, z = z }) ~= nil end
 
@@ -162,26 +181,59 @@ return function(dir, regions, cave, lakes, terraces, base)
 			plan:finish()
 			plans[site.key] = plan
 			order[#order + 1] = site.key
-			if #order > 6 then plans[table.remove(order, 1)] = nil end
+			if #order > 8 then plans[table.remove(order, 1)] = nil end
 		end
 		return plan
 	end
 
 	-- Ce qu'une structure a le droit de remplacer : l'air, la roche du Nether et nos propres blocs. Jamais le manteau.
-	local replaceable
+	-- Un grand site remplace aussi la roche profonde de son emprise : `fit` l'a tenu à distance de l'océan de lave.
+	local replaceable, deep
+	-- La roche profonde mise à nu est doublée de roche soufrée (épaisseur donnée par `hollow`) : elle cache de la lave.
 	function M.place(site, data, vm, area, minp, maxp)
 		if not replaceable then
+			deep = core.get_content_id("nether:rack_deep")
 			replaceable = { [core.get_content_id("air")] = true, [core.get_content_id("nether:rack")] = true }
 			for name in pairs(core.registered_nodes) do
 				if name:sub(1, 13) == "netheraddons:" then replaceable[core.get_content_id(name)] = true end
 			end
 		end
 		local x0, y0, z0, x1, y1, z1 = minp.x, minp.y, minp.z, maxp.x, maxp.y, maxp.z
+		-- Un grand site dégage d'abord sa salle : `hollow` donne, par colonne, le bas et le haut du vide
+		local hollow, big_site = kinds[site.kind].hollow, kinds[site.kind].big
+		if hollow then
+			local c_air, c_rock = core.get_content_id("air"), core.get_content_id("netheraddons:sulfur_rock")
+			for z = math.max(z0, site.minp.z), math.min(z1, site.maxp.z) do
+				for x = math.max(x0, site.minp.x), math.min(x1, site.maxp.x) do
+					local low, high, wall, thick = hollow(site, x, z)
+					if low then
+						local from, to = math.max(low - thick, y0), math.min(high + thick, y1)
+						local vi = area:index(x, from, z)
+						for y = from, to do
+							if wall or y < low or y > high then
+								if data[vi] == deep then data[vi] = c_rock end
+							elseif replaceable[data[vi]] or data[vi] == deep then
+								data[vi] = c_air
+							end
+							vi = vi + area.ystride
+						end
+					end
+					local top, skin = kinds[site.kind].mound(site, x, z)
+					if top then
+						local c_skin, c_fill = core.get_content_id(skin), core.get_content_id("netheraddons:travertine")
+						for y = math.max(site.minp.y, y0), math.min(top, y1) do
+							local vi = area:index(x, y, z)
+							if data[vi] == c_air then data[vi] = y == top and c_skin or c_fill end
+						end
+					end
+				end
+			end
+		end
 		for _, c in ipairs(M.plan(site).cells) do
 			local x, y, z = c[1], c[2], c[3]
 			if x >= x0 and x <= x1 and y >= y0 and y <= y1 and z >= z0 and z <= z1 then
 				local vi = area:index(x, y, z)
-				if replaceable[data[vi]] then
+				if replaceable[data[vi]] or big_site and data[vi] == deep then
 					data[vi] = c[4]
 					-- l'orientation passe par le VoxelManip : nether n'y écrira ensuite que les numéros de blocs
 					if c[5] ~= 0 then vm:set_node_at(c, { name = c[6], param2 = c[5] }) end
@@ -222,9 +274,8 @@ return function(dir, regions, cave, lakes, terraces, base)
 		end
 	end)
 
-	-- Position du monde d'un point du plan d'un lieu
-	function kit.world(site, x, y, z) return Plan.world(site, x, y, z) end
 	kit.site_at = M.site_at
+	M.world = Plan.world
 
 	function M.live(players)
 		for _, kind in pairs(kinds) do if kind.live then kind.live(players) end end
@@ -242,6 +293,49 @@ return function(dir, regions, cave, lakes, terraces, base)
 				end
 			end end
 		end)
+	end
+
+	-- Travaux sur un lieu déjà bâti (victoire, renaissance) : toute l'emprise est d'abord chargée
+	function M.with_site(site, fn)
+		core.emerge_area(site.minp, { x = site.maxp.x, y = site.minp.y + 60, z = site.maxp.z }, function(_, _, left)
+			if left == 0 then core.after(0, fn) end
+		end)
+	end
+
+	-- Repeint les blocs d'un lieu par petits paquets. choose(cellule, nom présent) -> nouveau nom, ou nil pour laisser.
+	local BATCH = 1500
+	function M.repaint(site, choose, done)
+		local cells, i, pass, changed = M.plan(site).cells, 0, 1, 0
+		local function go()
+			local groups, count, looked = {}, 0, 0
+			while i < #cells and count < BATCH and looked < 12000 do
+				i, looked = i + 1, looked + 1
+				local c = cells[i]
+				if c.what then
+					local here = core.get_node(c).name
+					local name = choose(c, here)
+					if name and name ~= here then
+						if c[5] ~= 0 and name == c[6] then
+							core.swap_node(c, { name = name, param2 = c[5] })
+						else
+							groups[name] = groups[name] or {}
+							table.insert(groups[name], { x = c.x, y = c.y, z = c.z })
+						end
+						count = count + 1
+					end
+				end
+			end
+			for name, list in pairs(groups) do core.bulk_set_node(list, { name = name }) end
+			changed = changed + count
+			if i < #cells then return core.after(0.1, go) end
+			-- un chunk voisin qui finit d'être généré peut avoir réécrit d'anciens blocs : une seconde passe les rattrape
+			if changed > 0 and pass < 3 then
+				i, pass, changed = 0, pass + 1, 0
+				return core.after(1, go)
+			end
+			if done then done() end
+		end
+		go()
 	end
 
 	-- Points de vue pour tools/apercu.sh

@@ -1,7 +1,7 @@
 -- Nether Addons : chargement ordonné, rien d'autre.
 -- Specs : .claude/specs/README.md
 
-netheraddons = { version = "0.3.0" }
+netheraddons = { version = "0.4.0" }
 
 local src = core.get_modpath("netheraddons") .. "/src/"
 
@@ -41,14 +41,20 @@ if netheraddons.realm_enabled then
 
 	-- En jeu
 	netheraddons.players = dofile(src .. "players.lua")(regions)
-	netheraddons.ambiance = dofile(src .. "ambiance.lua")(netheraddons.players)
+	netheraddons.ambiance = dofile(src .. "ambiance.lua")(netheraddons.players, structures)
 	sulfur.live(netheraddons.players, netheraddons.ambiance)
 	netheraddons.hazards = sulfur.hazards
 	sulfur.items()
 	structures.live(netheraddons.players)
 	dofile(src .. "mobs/init.lua")(src .. "mobs/", sulfur)
+	local S = core.get_translator("netheraddons")
+	local bosses = dofile(src .. "bosses/engine.lua")(S, core.get_mod_storage(), structures, netheraddons.players,
+		netheraddons.config)
+	netheraddons.bosses = bosses
+	dofile(src .. "bosses/trophies.lua")(S)
+	dofile(src .. "bosses/lady_vitriol.lua")(S, bosses, structures, sulfur.gas)
 
-	dofile(src .. "commands.lua")(regions, netheraddons.biomes)
+	dofile(src .. "commands.lua")(regions, netheraddons.biomes, structures, bosses)
 	core.log("action", ("[netheraddons] %s chargé : Nether de %d à %d, Technic %s"):format(
 		netheraddons.version, nether.DEPTH_CEILING, nether.DEPTH_FLOOR,
 		core.get_modpath("technic") and "présent" or "absent"))

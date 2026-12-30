@@ -100,6 +100,9 @@ local views = {
 
 -- Créatures : une scène dégagée dans une caverne. { nom, x, z, lacet en degrés, image de l'animation, peau }
 local TROUPES = {
+	boss = { { "lady_vitriol", -3.4, 3.5, 215, 70, "lady_vitriol_green" },
+		{ "lady_vitriol", 3.6, 4, 140, 150, "lady_vitriol_red" },
+		{ "shade_slug", 0, -2.5, 200, 10 } },
 	creatures = { { "shade_slug", -3.6, -1.5, 238, 50 }, { "steam_toad", -1.4, -0.5, 155, 1 },
 		{ "one_eyed_wader", 1.4, 1, 212, 60 }, { "gall_wraith", 3.7, -1, 165, 20 } },
 	creatures2 = { { "shade_slug", -3.4, -2.5, 40, 10, "shade_slug_light" },
@@ -132,7 +135,7 @@ for name, troupe in pairs(TROUPES) do
 end
 
 -- Petites structures : la plus proche de chaque sorte, dehors puis dedans
-for _, kind in ipairs({ "baths", "caravan", "maw" }) do
+for _, kind in ipairs({ "baths", "caravan", "maw", "alembic" }) do
 	local function find()
 		local best, best_d
 		local home = na.regions:find_nearest("sulfur", 0, 0, 8)
@@ -144,11 +147,32 @@ for _, kind in ipairs({ "baths", "caravan", "maw" }) do
 		end end
 		return best
 	end
-	for suffix, where in pairs({ [""] = "outside", ["2"] = "inside" }) do
+	for suffix, where in pairs({ [""] = "outside", ["2"] = "inside", nave = "nave", dorm = "dorm", herbs = "herbs",
+		spire = "spire", garden = "garden", combat = "combat" }) do
 		views[kind .. suffix] = function()
 			local s = find()
 			if not s then return nil end
-			return vector.new(s.x, s.y, s.z), na.structures.preview(s, where, W)
+			local head = na.structures.preview(s, where, W)
+			if na.structures.kinds[kind].big then head.fog = { 178, 138, 40, na.ambiance.moods.sulfur.open, 0.12 } end
+			if where == "combat" then
+				-- deuxième phase : verre ambré, acide monté, la Dame qui annonce une charge
+				local p = na.structures.world(s, -2, 7.5, -3)
+				head.entities = { { mesh = "netheraddons_lady_vitriol.b3d", textures = { "netheraddons_lady_vitriol_red.png" },
+					frame = 150,
+					x = p.x - s.x + W / 2 + 0.5, y = 26.5, z = p.z - s.z + W / 2 + 0.5, yaw = math.rad(225) + s.turn * math.pi / -2,
+					glow = 9 } }
+				head.prepare = function()
+					local arena = na.structures.kinds.alembic
+					for _, c in ipairs(na.structures.plan(s).cells) do
+						if c.what == "glass" and arena.in_arena(s, c, true) then
+							core.swap_node(c, { name = "netheraddons:amber_glass" })
+						elseif c.what == "arena" and c[6] == "air" and c.y > s.y + 2 and c.y <= s.y + 6 then
+							core.swap_node(c, { name = "netheraddons:acid_source" })
+						end
+					end
+				end
+			end
+			return vector.new(s.x, s.y, s.z), head
 		end
 	end
 end

@@ -30,6 +30,7 @@ Joueur : 20 PV. Épée en diamant : 8 dégâts / 0,7 s, soit 11,4 PV/s. Temps mi
 - Modèle et peau : une recette dans `tools/make_models.py`, puis `NA_ONLY=creatures sh tools/apercu.sh`.
 
 ## Boss
+- Moteur commun prêt : `src/bosses/engine.lua`, modèle à suivre `lady_vitriol.lua`. Tester avec `tests/integration/joueur.sh combat 30994`.
 - L'état du combat vit dans l'**autel**. Avec `remove_far_mobs`, un `monster` non apprivoisé n'est pas sauvegardé et peut disparaître : ce n'est pas une victoire. Seul `on_die` en est une.
 - Phases décrites en table et jouées par le moteur commun, pas de code spécial par boss s'il est évitable.
 - Attaque forte annoncée par un son **et** un signe visuel, au moins 0,8 s avant. Jamais de mort en un coup depuis la pleine santé.

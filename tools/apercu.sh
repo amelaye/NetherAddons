@@ -30,7 +30,7 @@ for f in "$W"/apercu_*; do echo "${f##*/apercu_}"; done | xargs -P 4 -I{} sh -c 
 	&& python3 -I "$1/tools/images.py" png "$3/{}.ppm" "$4/{}.png"' sh "$ROOT" "$W" "$WORK" "$OUT"
 [ -n "${NA_ONLY:-}" ] && [ -z "${NA_PLANCHE:-}" ] && exit 0
 cd "$WORK"; set --
-for b in sulfur sulfur2 terraces creatures creatures2 baths baths2 caravan caravan2 maw maw2 titans obsidian mechanical entrails abyss abyss2; do
+for b in sulfur sulfur2 terraces creatures creatures2 boss baths baths2 caravan caravan2 maw maw2 alembic alembic2 alembiccombat alembicspire alembicnave alembicherbs alembicdorm alembicgarden titans obsidian mechanical entrails abyss abyss2; do
 	[ -f "$b.ppm" ] && set -- "$@" "$b.ppm"
 done
 P="$OUT/planche${NA_PLANCHE:-}.png"

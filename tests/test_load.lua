@@ -16,12 +16,16 @@ end)
 T.describe("blocs", function()
 	-- Blocs bâtis : un portail ne doit pas s'ouvrir dans une structure
 	local BUILT = { "mosaic_", "bath_valve", "travertine_seal", "stalactite", "stalagmite", "singing_", "canvas",
-		"cart_wheel", "notebook", "limescale", "_brick", "_polished", "_planks", "blue_torch", "cured_acid", "sulfur_gas$" }
+		"cart_wheel", "notebook", "limescale", "copper_", "amber_glass", "smoked_glass", "white_glass", "syrup_",
+			"brew_valve", "brass_hatch", "tasting_cup",
+			"retort",
+		"marsh_nest", "_puddle", "boss_chest", "_brick", "_polished", "_planks", "blue_torch", "cured_acid", "sulfur_gas$" }
 	local function is_built(name)
 		for _, part in ipairs(BUILT) do if name:find(part) then return true end end
 		return false
 	end
 	local function exists(file)
+		if file:find("^default_") then return end -- fournie par minetest_game, notre dépendance
 		local f = io.open(T.root .. "/textures/" .. file)
 		T.ok(f, "texture absente : " .. file)
 		f:close()
@@ -62,18 +66,23 @@ T.describe("créatures", function()
 		local function has(path) local f = io.open(T.root .. path) if f then f:close() end return f end
 		for name, def in pairs(env.mobs) do
 			count = count + 1
+			local boss = name == "netheraddons:lady_vitriol"
 			T.ok(has("/models/" .. def.mesh), def.mesh)
 			T.ok(has("/textures/" .. def.textures[1][1]), def.textures[1][1])
 			for key, sound in pairs(def.sounds) do
 				if key ~= "distance" then T.ok(has("/sounds/" .. sound .. ".ogg"), sound) end
 			end
-			for _, drop in ipairs(def.drops) do T.ok(env.items[drop.name] or env.nodes[drop.name], drop.name) end
-			local spawn = T.ok(env.spawns[name], name)
-			for _, node in ipairs(spawn.nodes) do T.ok(env.nodes[node], node) end
-			T.eq(spawn.min_height, -10000)
-			T.eq(spawn.max_height, -5000)
+			for _, drop in ipairs(def.drops or {}) do T.ok(env.items[drop.name] or env.nodes[drop.name], drop.name) end
+			-- un boss n'apparaît jamais de lui-même
+			local spawn = env.spawns[name]
+			T.eq(spawn == nil, boss, name)
+			if spawn then
+				for _, node in ipairs(spawn.nodes) do T.ok(env.nodes[node], node) end
+				T.eq(spawn.min_height, -10000)
+				T.eq(spawn.max_height, -5000)
+			end
 		end
-		T.eq(count, 4)
+		T.eq(count, 5)
 	end)
 	T.it("chaque son joué par le code existe", function()
 		local p = io.popen([[grep -rhoE 'sound_play."netheraddons_[a-z_]+"' "]] .. T.root .. [[/src"]])
@@ -107,6 +116,12 @@ T.describe("réglages", function()
 			T.eq(netheraddons.config.region_size, 700, bad)
 			T.contains(env.log, "netheraddons_region_size doit être")
 		end
+	end)
+	T.it("boss : délai et vie réglables, bornés", function()
+		local env = T.env({ settings = { netheraddons_boss_rebirth_days = "0", netheraddons_boss_hp = "2.5" } })
+		T.eq(netheraddons.config.boss_rebirth_days, 7)
+		T.eq(netheraddons.config.boss_hp, 2.5)
+		T.contains(env.log, "netheraddons_boss_rebirth_days doit être")
 	end)
 	T.it("changer la carte d'un monde commencé est signalé, une seule fois", function()
 		local storage = {}

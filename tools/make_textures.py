@@ -446,6 +446,44 @@ T = {
     "notebook": lambda n: Tex(n, ["DCCFA8", "E8DDBC", "6A5A40", "8A5A34"]).blotch([1, 1], 5, 5, 0.6).draw(
         lambda x, y, c: 3 if x in (7, 8) or x in (0, 15) or y < 4 or y > 11 else 2 if y % 2 and x % 7 and y < 11 else None),
     "notebook_side": lambda n: Tex(n, ["7A4E2C", "8A5A34"]).blotch([1, 1], 5, 5, 0.6),
+    # L'Alambic Noyé
+    "copper_plate": lambda n: plate(n, ["6E3E20", "9A5C32", "AC6A3C", "CC8C58", "8A5230", "94603C", "A8764E"], 0.12),
+    "copper_patina": lambda n: plate(n, ["3E5A4C", "8A5C38", "9A6A42", "9CC0AC", "4E8270", "62967F", "78AA92"], 0.6),
+    "copper_grate": lambda n: Tex(n, [None, "8A5230", "AC6A3C", "CC8C58"]).draw(
+        lambda x, y, c: 3 if x % 4 == 0 and y % 4 == 0 else 2 if y % 4 == 0 else 1 if x % 4 == 0 else 0),
+    "copper_chain": lambda n: art(["7A4826", "A8683A", "D09460"], *([".......00.......", "......1221......", "......1..2......",
+                                  "......1..2......", "......1..2......", "......0110......", ".......22.......", ".......12......."] * 2)),
+    "copper_vat": lambda n: Tex(n, ["7A4826", "9A5C32", "AC6A3C", "C08050", "4E8270"]).blotch([2, 5, 3], 8, 3, 0.2).draw(
+        lambda x, y, c: 4 if y in (2, 13) else 0 if y in (3, 14) or x == 15 else c + 1),
+    "copper_vat_top": lambda n: vent(n, ["8A5230", "9A5C32", "AC6A3C", "C08050", "6E3E20", "D8B232"], False),
+    "amber_glass": lambda n: Tex(n, ["E2A83A60", "EAB84C68", "F6D47890"]).blotch([4, 4], 4, 4, 0.3).draw(
+        lambda x, y, c: 2 if x in (0, 15) or y in (0, 15) or (x + y == 9 and 2 < x < 7) else None),
+    "smoked_glass": lambda n: Tex(n, ["3A3020E8", "443824E8", "5C4C30F0"]).blotch([4, 4], 4, 4, 0.3).draw(
+        lambda x, y, c: 2 if x in (0, 15) or y in (0, 15) else None),
+    "white_glass": lambda n: Tex(n, ["E8F4F070", "F4FAF678", "FFFFFFB0"]).blotch([4, 4], 4, 4, 0.3).draw(
+        lambda x, y, c: 2 if x in (0, 15) or y in (0, 15) or (x + y == 9 and 2 < x < 7) else None),
+    "syrup_red": lambda n: gas(n, ["B83A2AC0", "C84A34C8", "DC6A4CD0"]),
+    "syrup_yellow": lambda n: gas(n, ["D8A820C0", "E4B834C8", "F2CE5CD0"]),
+    "syrup_green": lambda n: gas(n, ["6E9A2AC0", "80AE36C8", "9CC656D0"]),
+    "valve_red": lambda n: Tex(n, ["7E2A1E", "A03A2A", "BC5240", "D0705A"]).blotch([2, 4, 4, 1.5], 5, 5, 0.3),
+    "valve_yellow": lambda n: Tex(n, ["9A7418", "BC9226", "D6AE3C", "ECCB66"]).blotch([2, 4, 4, 1.5], 5, 5, 0.3),
+    "valve_green": lambda n: Tex(n, ["48681E", "5E822A", "769C3A", "94B858"]).blotch([2, 4, 4, 1.5], 5, 5, 0.3),
+    "brass_hatch": lambda n: vent(n, ["8A6A30", "A6823E", "B8944C", "D0AE66", "6E5224", "F2D47C"], False),
+    "tasting_cup": lambda n: Tex(n, ["A6823E", "C09C52", "D8B86C", "F0D890"]).blotch([2, 4, 4, 2], 5, 5, 0.3),
+    "marsh_nest": lambda n: cracks(n, ["4A3E22", "5C4E2A", "6E5E34", "A86A24", "F0A83C"], 0.3, 5),
+    "marsh_nest_spent": lambda n: cracks(n, ["4A4232", "585040", "665E4C", "3A3428", "2C2820"], 0.3, 5),
+    "boss_chest": lambda n: Tex(n, ["8A6A30", "A6823E", "E8E2CE", "F4F0E2", "5E4720", "9CC656"]).blotch([1, 1], 5, 5, 0.5).draw(
+        lambda x, y, c: 5 if 6 < x < 9 and 5 < y < 9 else 4 if y == 6 or x in (0, 15) or y in (0, 15) else 2 + c if x in (3, 12) else c),
+    "boss_chest_top": lambda n: Tex(n, ["8A6A30", "A6823E", "E8E2CE", "F4F0E2", "5E4720"]).blotch([1, 1], 5, 5, 0.5).draw(
+        lambda x, y, c: 4 if x in (0, 15) or y in (0, 15) else 2 + c if x in (3, 12) else c),
+    "bar_back": lambda n: Tex(n, ["2A2418C0", "4A3E24E0"]).draw(lambda x, y, c: 1 if y in (0, 15) else 0),
+    "bar_fill": lambda n: Tex(n, ["8AB23A", "9CC656", "B4DA74"]).draw(lambda x, y, c: 2 if y < 4 else 0 if y > 11 else 1),
+    "vitriol_drop": lambda n: puff(n, ["6E9A2AE0", "9CC656F0", "D4F09CFF"], 5.5),
+    "vitriol_vial": lambda n: art(["6E7C80", "A9BCC0", "DCE9EA", "6E9A2A", "9CC656", "D4F09C", "AC6A3C"],
+                                  "................", "......6666......", "......0660......", ".......11.......",
+                                  "......1..1......", ".....1....1.....", "....1..45..1....", "...1.345543.1...",
+                                  "..1.34555443.1..", "..1.34455443.1..", "..12344544321...", "...1.334433.1...",
+                                  "....11333311....", "...66.1111.66...", "....66666666....", "................"),
     # Particules et voile du gaz
     "steam": lambda n: puff(n, ["FFFFFF50", "FFFFFF88", "FFFFFFB0"]),
     "smoke": lambda n: puff(n, ["B8AE7C50", "C8BE8C80", "D6CEA0A0"], 7.4),

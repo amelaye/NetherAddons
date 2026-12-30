@@ -8,7 +8,7 @@ Mod Luanti pour le serveur *Amelaye in Minerland* (AIM), pacifique et semi-rolep
 ## Commandes
 ```sh
 make check         # luacheck et tests simulés, après chaque modification
-make itest         # vrais serveurs 5.15.1, mondes jetables, et un vrai joueur sans fenêtre (une à trois minutes)
+make itest         # vrais serveurs 5.15.1, mondes jetables, et un vrai joueur sans fenêtre (deux à quatre minutes)
 make apercu        # dessine une vraie caverne de chaque biome dans .run/apercu/ : à regarder après tout changement d'allure
 make textures      # refait textures et modèles, et une planche dans .run/textures.png
 make sons          # refait les sons (synthèse)

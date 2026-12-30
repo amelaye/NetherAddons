@@ -3,7 +3,7 @@ local S = core.get_translator("netheraddons")
 local ROMAN = { "I", "II", "III" }
 local SEARCH_RINGS = 8
 
-return function(regions, biomes)
+return function(regions, biomes, structures, bosses)
 	local function round(v) return math.floor(v + 0.5) end
 
 	core.register_chatcommand("na_ou", {
@@ -39,6 +39,52 @@ return function(regions, biomes)
 			local low, high = regions:stage_bounds(cell.stage)
 			return true, S("@1 : étage @2, centre en @3, @4, altitudes @5 à @6, à @7 nœuds.", biomes.title[biome],
 				ROMAN[cell.stage], cell.x, cell.z, high, low, round(distance))
+		end,
+	})
+
+	-- Grand site le plus proche, dans les régions voisines
+	local function nearest_big(pos)
+		local best, best_d
+		local cx, cz = math.floor(pos.x / regions.size), math.floor(pos.z / regions.size)
+		for stage = 1, 3 do for i = cx - 3, cx + 3 do for j = cz - 3, cz + 3 do
+			for _, s in ipairs(structures.sites(regions:cell(stage, i, j))) do
+				local d = (s.x - pos.x) ^ 2 + (s.z - pos.z) ^ 2
+				if structures.kinds[s.kind].big and (not best or d < best_d) then best, best_d = s, d end
+			end
+		end end end
+		return best
+	end
+
+	core.register_chatcommand("na_visite", {
+		description = S("Téléporte au grand site le plus proche"),
+		privs = { server = true },
+		func = function(name)
+			local player = core.get_player_by_name(name)
+			if not player then return false, S("Tu dois être en jeu.") end
+			local site = nearest_big(player:get_pos())
+			if not site then return true, S("Aucun grand site à proximité.") end
+			player:set_pos(structures.world(site, 0, 3, 28))
+			return true, S("@1, en @2.", bosses.defs[site.kind].title, core.pos_to_string(vector.new(site.x, site.y, site.z)))
+		end,
+	})
+
+	core.register_chatcommand("na_boss", {
+		params = "<etat|reset|renaissance>",
+		description = S("Boss du grand site le plus proche : son état, repartir de zéro, ou le faire revenir"),
+		privs = { server = true },
+		func = function(name, param)
+			local player = core.get_player_by_name(name)
+			if not player then return false, S("Tu dois être en jeu.") end
+			local site = bosses.site_at(player:get_pos())
+			if not site then return false, S("Aucun grand site ici.") end
+			param = param:trim()
+			if param == "reset" then bosses.reset(site)
+			elseif param == "renaissance" then bosses.rebirth(site)
+			elseif param ~= "" and param ~= "etat" then return false, S("Choix possibles : etat, reset, renaissance.") end
+			local state = bosses.state(site)
+			return true, S("@1 : @2, vaincu @3 fois.", bosses.defs[site.kind].title, ({ sleep = S("endormi"),
+				fight = S("en combat"),
+				defeated = S("vaincu") })[state.status], state.count)
 		end,
 	})
 end

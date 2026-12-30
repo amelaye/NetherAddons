@@ -7,7 +7,7 @@ Chaque lot est jouable et validé avant le suivant.
 | 0. Socle ✔ | Mod vide, réglages, `/na_ou`, monde de test | Il charge sans erreur avec et sans Technic |
 | 1. Régions ✔ | Six biomes repeints, sans relief | Même graine, même carte dans deux ordres d'exploration |
 | 2. Marais complet (à valider en jeu) | Relief, geysers, gaz, 4 créatures, 3 petites structures | Une heure de jeu agréable, portails sûrs |
-| 3. L'Alambic Noyé | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
+| 3. L'Alambic Noyé (à valider en jeu) | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
 | 4. Titans | Biome, Nef des Côtes, L'Inachevé | Idem |
 | 5. Désert | Biome, tempêtes, Palais Renversé, Le Souffleur | Idem |
 | 6. Mécanique | Biome, Horloge Zéro, Contremaître Zéro | Aucun joueur bloqué ni écrasé en 100 changements |
@@ -22,9 +22,9 @@ Les lots 2 et 3 forment une **tranche complète** : tout ce qui sera réutilisé
 Une merveille peut être avancée dans le lot de son biome si le temps le permet : c'est un bon premier essai d'assemblage, sans boss.
 
 ## Reprise
-Lot 2 codé le 30 décembre 2026.
-- **À faire :** une heure de jeu par l'administratrice (`make server-start`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés : les aperçus viennent de notre propre moteur de dessin.
-- **Ensuite :** lot 3, l'Alambic Noyé, après un nouveau go.
+Lots 2 et 3 codés le 30 décembre 2026.
+- **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
+- **Ensuite :** lot 4, les Titans, après un nouveau go.
 
 ## Tests automatiques
 - Fonctions pures (régions, tirages, placement) testables avec `luajit`, sans le jeu.
@@ -64,3 +64,6 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-30 : lacs, terrasses et lieux évitent la roche profonde (bruit sous 0,5), où `nether` cache des sources de lave. La place des lacs a donc changé depuis le lot 1 : un monde commencé avant le signale dans son journal.
 - 2026-12-30 : boue ralentie par `speed_walk`, réglage distinct de celui de `3d_armor`.
 - 2026-12-30 : recherche des lieux découpée en tranches (coroutine) et faite d'avance ; quatre fois plus d'essais, donc plus de lieux. Leur place a changé une dernière fois. Peinture par paires de blocs essayée, plus lente, abandonnée.
+- 2026-12-30 : un grand site remplace la roche profonde de son emprise, jamais là où le bruit passe sous 0,42 ; toute paroi ouverte est doublée de roche soufrée, car cette roche cache des sources de lave.
+- 2026-12-30 : l'Alambic est écrit en Lua, comme les petits lieux. Les sirops des serpentins sont des blocs pleins, pas un liquide : rien ne peut couler.
+- 2026-12-30 : combat testé avec un puis quatre vrais clients, et arrêt du serveur en plein combat.

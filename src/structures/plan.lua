@@ -28,9 +28,10 @@ return function(regions)
 	end
 
 	-- param2 : orientation facedir en local (0 = vers +z, 1 = +x, 2 = -z, 3 = -x ; 20 à 23 la tête en bas)
-	function Plan:set(x, y, z, name, param2)
+	-- what : étiquette du bloc (« acid », « glass »...), pour changer plus tard toute une famille d'un coup
+	function Plan:set(x, y, z, name, param2, what)
 		if not name:find(":", 1, true) and name ~= "air" then name = "netheraddons:" .. name end
-		self.blocks[key(x, y, z)] = { x, y, z, name, param2 or 0 }
+		self.blocks[key(x, y, z)] = { x, y, z, name, param2 or 0, what or self.tag }
 	end
 	function Plan:get(x, y, z)
 		local b = self.blocks[key(x, y, z)]
@@ -42,8 +43,8 @@ return function(regions)
 	-- fn(x, y, z) -> nom, param2 ; nil laisse le terrain tel quel
 	function Plan:draw(x0, y0, z0, x1, y1, z1, fn)
 		for x = x0, x1 do for y = y0, y1 do for z = z0, z1 do
-			local name, param2 = fn(x, y, z)
-			if name then self:set(x, y, z, name, param2) end
+			local name, param2, what = fn(x, y, z)
+			if name then self:set(x, y, z, name, param2, what) end
 		end end end
 	end
 	-- loot : { { objet, min, max, chance }, ... }
@@ -67,9 +68,10 @@ return function(regions)
 			local w = Plan.world(self.site, b[1], b[2], b[3])
 			-- bibliothèque, fourneau : leur inventaire doit être préparé après la pose
 			if def.on_construct and b[4]:sub(1, 8) == "default:" then self.constructs[#self.constructs + 1] = w end
-			cells[#cells + 1] = { w.x, w.y, w.z, core.get_content_id(b[4]), floor(p), b[4], x = w.x, y = w.y, z = w.z }
+			cells[#cells + 1] = { w.x, w.y, w.z, core.get_content_id(b[4]), floor(p), b[4], x = w.x, y = w.y, z = w.z,
+				what = b[6] }
 		end
-		self.cells = cells
+		self.cells, self.blocks = cells, nil -- le brouillon ne sert plus
 	end
 
 	return Plan

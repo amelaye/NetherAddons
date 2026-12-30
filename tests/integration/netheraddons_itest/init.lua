@@ -191,7 +191,7 @@ core.after(0, function()
 			vector.new(cell.x + 200, high, cell.z + 200))[1]
 		if t then place_jobs[1] = { name = "terraces", minp = t.minp, maxp = t.maxp } end
 		local found = {}
-		for i = -2, 2 do for j = -2, 2 do
+		for i = -4, 4 do for j = -4, 4 do
 			for _, s in ipairs(na.structures.sites(regions:cell(1, cell.cx + i, cell.cz + j))) do
 				if not found[s.kind] then
 					found[s.kind] = true
@@ -200,7 +200,7 @@ core.after(0, function()
 			end
 		end end
 		table.sort(place_jobs, function(a, b) return (a.name < b.name) == (order > 0) end)
-		check(#place_jobs == 4, "terrasses et trois petites structures trouvées : " .. #place_jobs)
+		check(#place_jobs == 5, "terrasses, trois petites structures et l'Alambic trouvés : " .. #place_jobs)
 	end
 	local function next_place(done)
 		local job = table.remove(place_jobs)

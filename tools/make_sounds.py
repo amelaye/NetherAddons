@@ -150,7 +150,17 @@ def seal(s):
     return 0.7 * grind + 1.2 * hit, 0.8
 
 
-SOUNDS = [geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal]
+def lady(s):
+    """Sa voix : un gargouillis très grave qui monte, avec le tintement de son verre."""
+    d = 2.4
+    t = s.t(d)
+    f = 70 + 46 * np.sin(np.pi * t / d) ** 2 + 5 * np.sin(2 * np.pi * 6.5 * t)
+    throat = s.tone(d, f, (1, 0.8, 0.6, 0.45, 0.3, 0.2)) * (0.55 + 0.45 * np.sin(2 * np.pi * 11 * t) ** 2)
+    glass = (s.tone(d, 1240) + 0.6 * s.tone(d, 1873)) * np.exp(-t * 2.2) * 0.16
+    return (throat + 0.8 * s.scatter(d, lambda: s.blob(s.r.uniform(90, 300), 0.12), 40)) * s.env(d, 0.25, 0.9) + glass, 0.85
+
+
+SOUNDS = [geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal, lady]
 
 
 def main():

@@ -118,6 +118,9 @@ local function hit_mesh(ox, oy, oz, dx, dy, dz, limit)
 	return bt, br, bg, bb, bn, ba
 end
 
+local fog = head.fog
+local function fog_at(t) return fog and max(0, min(1, (t / fog[4] - fog[5]) / (1 - fog[5]))) or 0 end
+
 local function bright(l) return (l / 15) ^ 1.15 * 0.97 + 0.05 end
 
 -- Suit un rayon : couleur, distance. Les blocs translucides s'accumulent en chemin.
@@ -149,7 +152,11 @@ local function trace(ox, oy, oz, dx, dy, dz)
 				local _, u, v = face_uv(face, sign, px, py, pz)
 				local r, g, b, a = sample(node.tex[1], u, v)
 				local k, o = bright(l), a / 255 * clear
-				vr, vg, vb, clear = vr + r * k * o, vg + g * k * o, vb + b * k * o, clear - o
+				k = max(k, node.glow and bright(node.glow) or 0)
+				local m = fog_at(t) -- le verre aussi se perd dans la brume, à sa propre distance
+				local fr, fg, fb = fog and fog[1] or 0, fog and fog[2] or 0, fog and fog[3] or 0
+				r, g, b = r * k * (1 - m) + fr * m, g * k * (1 - m) + fg * m, b * k * (1 - m) + fb * m
+				vr, vg, vb, clear = vr + r * o, vg + g * o, vb + b * o, clear - o
 			end
 			light = l
 		elseif node.kind ~= "air" then
@@ -262,7 +269,6 @@ local SS = tonumber(os.getenv("NA_LISSAGE") or 1)
 local zoom = head.zoom or 0.95
 local out = { ("P6\n%d %d\n255\n"):format(PW, PH) }
 local ca, sa = math.cos(yaw), math.sin(yaw)
-local fog = head.fog
 local function shade(px, py)
 	-- l'axe des x de Luanti va vers la droite quand on regarde vers +z : la droite est (sin, -cos)
 	local u, v = (px / PW * 2 - 1) * zoom, (1 - py / PH * 2) * zoom * PH / PW + pitch
@@ -279,11 +285,11 @@ local function shade(px, py)
 			r, g, b = r + (mr * k - r) * alpha, g + (mg * k - g) * alpha, b + (mb * k - b) * alpha
 		end
 	end
-	r, g, b = r * clear + vr, g * clear + vg, b * clear + vb
 	if fog and node then
-		local k = max(0, min(1, (t / fog[4] - fog[5]) / (1 - fog[5])))
+		local k = fog_at(t)
 		r, g, b = r + (fog[1] - r) * k, g + (fog[2] - g) * k, b + (fog[3] - b) * k
 	end
+	r, g, b = r * clear + vr, g * clear + vg, b * clear + vb
 	return r, g, b
 end
 for py = 0, PH - 1 do

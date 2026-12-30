@@ -37,6 +37,8 @@ end
 
 -- Le manteau et son océan de lave commencent sous 0,4 : on garde une marge.
 function M.is_safe(x, y, z) return M.noise(x, y, z) >= 0.45 end
+-- Limite absolue pour un grand site, qui remplace la roche profonde de son emprise
+function M.is_clear_of_mantle(x, y, z) return M.noise(x, y, z) >= 0.42 end
 
 -- Sous 0,5, la roche profonde cache des sources de lave. On ne doit pas l'ouvrir : elles couleraient chez nous.
 function M.can_carve(x, y, z) return M.noise(x, y, z) >= 0.505 end

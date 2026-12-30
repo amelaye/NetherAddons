@@ -23,7 +23,7 @@ netheraddons/
   src/technic/           passerelle, chargée seulement si Technic est là
   src/nodes.lua          blocs de terrain, liquides, palette des biomes
   src/lakes.lua          place, forme et creusement des lacs
-  src/items.lua          ressources, outils, recettes, trophées
+  src/bosses/            moteur de boss, un fichier par boss, trophées
   schematics/ textures/ models/ sounds/  tests/
 ```
 
@@ -59,12 +59,14 @@ Fonction pure de (graine, étage, région), en cache :
 La recherche peut être coûteuse : au plus 1 500 échantillons grossiers, affinés sur les 10 meilleurs. L'écart avec le taux de placement simulé (4 000 essais) est à mesurer.
 
 ## Moteur de boss
-- **Autel** (métadonnées) : `veille`, `combat`, `vaincu`, date de renaissance, participants.
-- **Machine à états** par boss : phases déclarées en table (seuil de PV, entrée, attaques, délais), jouée depuis `do_custom`.
-- **Fin du combat** par `on_die` uniquement. Toute autre disparition remet l'autel en veille.
-- **Coffre par joueur** : clé (site, joueur, numéro de renaissance) en mod storage.
-- **Arène** : zone interrogée par une surcharge de `core.is_protected` qui appelle toujours l'ancienne fonction.
-- **Barre de vie** : HUD pour les seuls joueurs de l'arène, retirée à la sortie, à la mort et à la déconnexion.
+`src/bosses/engine.lua`. Un nouveau boss est une table (voir l'en-tête du fichier et `lady_vitriol.lua`).
+- **État** en mod storage, par lieu : `sleep`, `fight`, `defeated`, date de renaissance, vainqueurs. `dirty` et `rebuild` font reprendre des travaux interrompus.
+- **Phases** déclarées en table (part de PV, entrée, attaques) ; **attaques** : annonce d'au moins 0,8 s, refusée au chargement sinon.
+- **Fin du combat** par `on_die` uniquement. Arène vide 30 s, créature disparue ou arrêt du serveur : elle se rendort et l'arène est nettoyée.
+- **Plusieurs corps** possibles (`fight.parts`) : la barre de vie en fait la somme.
+- **Coffre par joueur** : clé (site, renaissance, joueur), réservé à ceux qui ont combattu.
+- **Arène protégée** : `core.is_protected` surchargé, l'ancienne fonction toujours appelée, privilège `protection_bypass` respecté.
+- **Renaissance** : jamais avec un joueur à moins de 64 nœuds ; ce qu'un joueur a bâti dans l'arène est épargné.
 
 ## Mécanismes de site
 - **Horloge Zéro :** minuteur de nœud sur l'autel ; il échange au plus 40 portes et vérifie qu'elles sont libres.
@@ -87,7 +89,7 @@ Mesuré le 30 décembre 2026 sur le poste de développement, 36 chunks voisins r
 ABM : à éviter. Préférer les minuteurs de nœud ; sinon, borner `min_y` et `max_y` au Nether.
 
 ## Réglages (`netheraddons_*`)
-Poids de chaque biome par étage, taille des régions, présence des grands sites, délai de renaissance, multiplicateur de PV des boss, tempêtes, réponse immunitaire, vitesse de la dose, usure du Rouillard.
+En place : poids de chaque biome par étage, taille des régions, délai de renaissance, multiplicateur de PV des boss. À venir : présence des grands sites, tempêtes, réponse immunitaire, vitesse de la dose, usure du Rouillard.
 
 ## Commandes admin
-`/na_ou` (étage, région, biome, site), `/na_cherche <biome|site>`, `/na_boss reset`, `/na_visite` (aller au prochain site). Privilège `server`.
+`/na_ou`, `/na_cherche <biome>`, `/na_visite` (aller au grand site le plus proche), `/na_boss <etat|reset|renaissance>`. Privilège `server`.

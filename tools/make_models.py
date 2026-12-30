@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import make_textures as mt
 
 SCALE = 10 / 16  # le moteur compte dix unités par bloc
-ATLAS = 128
+ATLAS = 128  # la peau d'un boss en demande plus : voir Model(atlas=...)
 FACES = {  # normale, puis coins (a, b, c, d) en partant du haut à gauche vu de face : 0 ou 1 sur chaque axe
     "right": ((1, 0, 0), ((1, 1, 1), (1, 1, 0), (1, 0, 0), (1, 0, 1))),
     "left": ((-1, 0, 0), ((0, 1, 0), (0, 1, 1), (0, 0, 1), (0, 0, 0))),
@@ -37,7 +37,8 @@ def quat(rx, ry, rz):
 
 
 class Model:
-    def __init__(self, name, materials):
+    def __init__(self, name, materials, atlas=ATLAS):
+        self.atlas = atlas
         self.name, self.bones, self.order, self.anims, self.length = name, {}, [], [], 1
         self.skin = {m: self.material(name + m, make) for m, make in materials.items()}
         self.faces, self.marks = [], {}
@@ -80,17 +81,17 @@ class Model:
         items.sort(key=lambda t: (-t[0], -t[1]))
         x = y = shelf = 0
         for fh, fw, b, i, f, material in items:
-            if x + fw > ATLAS:
+            if x + fw > self.atlas:
                 x, y, shelf = 0, y + shelf, 0
             shelf = max(shelf, fh)
-            if y + fh > ATLAS:
+            if y + fh > self.atlas:
                 raise SystemExit("peau trop petite : " + self.name)
             self.faces.append((b, i, f, x, y, fw, fh, material))
             x += fw
 
     def paint(self, swap=None):
         """La peau ; swap : { matière: autre matière } pour les variantes."""
-        rows = [[(0, 0, 0, 0)] * ATLAS for _ in range(ATLAS)]
+        rows = [[(0, 0, 0, 0)] * self.atlas for _ in range(self.atlas)]
         for n, (b, i, f, x, y, w, h, material) in enumerate(self.faces):
             tile = self.skin[(swap or {}).get(material, material)]
             for v in range(h):
@@ -115,7 +116,7 @@ class Model:
             for (cx, cy, cz), (u, v) in zip(corners, ((0, 0), (1, 0), (1, 1), (0, 1))):
                 # la vue « de face » d'un côté se lit de gauche à droite : le miroir évite les yeux inversés
                 verts.append(struct.pack("<8f", (x + cx * bw) * SCALE, (y + cy * bh) * SCALE, (z + cz * bd) * SCALE, *normal,
-                                         (u0 + u * w) / ATLAS, (v0 + v * h) / ATLAS))
+                                         (u0 + u * w) / self.atlas, (v0 + v * h) / self.atlas))
                 weights[b].append(struct.pack("<if", len(verts) - 1, 1.0))
             a, c, d = (self.corner(f, k, x, y, z, bw, bh, bd) for k in (0, 1, 2))
             e1, e2 = [c[k] - a[k] for k in range(3)], [d[k] - a[k] for k in range(3)]
@@ -332,6 +333,79 @@ def gall_wraith():
     return m, {"gall_wraith": None}
 
 
+# Dame Vitriol : une limace de nacre, une collerette de cuivre, un alambic sur le dos. ------------------------------
+def lady_vitriol():
+    def brew(*pal):
+        return lambda n: mt.gas(n, list(pal))
+    clear = lambda n: mt.Tex(n, [None])
+    m = Model("lady_vitriol", {
+        "pearl": stain("CDBFC8", "DACDD4", "E6DBDE", "F4ECEC"), "shade": stain("A88CA0", "B89CAE", "C8AEBE", "D8C2CE"),
+        "sole": stain("8E6A86", "9E7A94", "AE8CA2", "C2A4B6"),
+        "copper": lambda n: mt.stone(n, ["8A5230", "A0623A", "B47446", "CC8C58"], 4),
+        "patina": lambda n: mt.stone(n, ["4E8270", "62967F", "78AA92", "9CC0AC"], 4),
+        "glass": lambda n: mt.Tex(n, ["DCE8E44C", "E8F2EE58", "FFFFFF90"]).blotch([4, 4, 0.6], 4, 4, 0.3),
+        "eye": stain("9CC656", "AED468", "C2E284", "DAF2A8"), "green": brew("6E9A2AF0", "82B038F4", "A4CE60F8"),
+        "yellow": brew("D8A820F0", "E6BA38F4", "F6D666F8"), "red": brew("B0301EF0", "C8432CF4", "E26A48F8"), "none": clear,
+    }, 256)
+    m.bone("body", (0, 0, 0)).box("body", -16, 0, -20, 32, 5, 40, "sole").box("body", -14, 4, -18, 28, 16, 36, "pearl")
+    m.box("body", -15, 9, -14, 30, 4, 28, "shade")
+    m.bone("tail", (0, 0, -18)).box("tail", -13, 0, -34, 26, 4, 18, "sole").box("tail", -11, 3, -32, 22, 11, 16, "pearl")
+    m.box("tail", -7, 0, -44, 14, 3, 11, "sole").box("tail", -5, 2, -42, 10, 5, 10, "pearl")
+    m.bone("neck", (0, 8, 16)).box("neck", -11, 2, 15, 22, 18, 12, "pearl").box("neck", -13, 0, 16, 26, 4, 14, "sole")
+    m.box("neck", -13, 17, 14, 26, 4, 14, "copper").box("neck", -15, 18.5, 12, 30, 1.5, 18, "patina")
+    m.bone("head", (0, 20, 22), "neck").box("head", -8, 20, 16, 16, 13, 14, "pearl").box("head", -5, 20, 29, 10, 5, 5, "shade")
+    m.mark("head", 1, "front", (2, 2, 6, 1, "5E3A52"))
+    m.box("head", -6, 33, 18, 12, 2, 10, "copper").box("head", -2, 35, 21, 4, 4, 4, "patina")
+    for side, x in (("l", -7), ("r", 4)):
+        m.bone("stalk_" + side, (x + 1.5, 32, 27), "head").box("stalk_" + side, x, 31, 26, 3, 9, 3, "shade")
+        m.box("stalk_" + side, x - 1, 40, 25, 5, 5, 5, "eye")
+        m.mark("stalk_" + side, 1, "front", (2, 1, 1, 3, "3A2436"))
+    m.bone("still", (0, 19, -2), "body").box("still", -9, 19, -11, 18, 3, 18, "copper")
+    m.box("still", -10, 24, -12, 20, 14, 20, "green").box("still", -12, 22, -14, 24, 22, 24, "glass")
+    m.box("still", -8, 44, -10, 16, 3, 16, "copper").box("still", -5, 47, -7, 10, 7, 10, "copper")
+    m.box("still", -3, 54, -5, 6, 3, 6, "patina").box("still", -2, 50, 3, 4, 4, 14, "copper").box("still", -2, 42, 15, 4, 12, 4, "copper")
+
+    def base(t, k=1.0):
+        s = wave(t)
+        return {"body": (0, 0, 0, 0, 0, 0, 1, 1 + 0.03 * k * s, 1), "still": (0, 0.6 * k * s, 0, 0, 0, 2.5 * k * wave(t, 0.2)),
+                "neck": (0, 0, 0, 4 * k * wave(t, 0.3), 0, 0), "head": (0, 0, 0, -4 * k * s, 6 * k * wave(t, 0.1), 0),
+                "stalk_l": (0, 0, 0, 6 * k * s, 0, 10 + 5 * k * wave(t, 0.4)), "stalk_r": (0, 0, 0, 6 * k * wave(t, 0.5), 0, -10 + 5 * k * s)}
+
+    def sleep(t):
+        p = base(t, 0.8)
+        p.update({"neck": (0, -3, 2, 34, 0, 0), "head": (0, 0, 0, 18 + 2 * wave(t), 0, 0), "stalk_l": (0, 0, 0, 70, 0, 20),
+                  "stalk_r": (0, 0, 0, 70, 0, -20)})
+        return p
+
+    def crawl(t):
+        p, s = base(t, 1.6), wave(t)
+        p["body"] = (0, 0, 0, 0, 0, 0, 1, 1 + 0.08 * s, 1 - 0.07 * s)
+        p["tail"] = (0, 0, 3 * s, 0, 5 * wave(t, 0.25), 0, 1, 1 - 0.07 * s, 1 + 0.08 * s)
+        p["neck"] = (0, 0, 2.5 * wave(t, 0.3), 5 * s, 0, 0)
+        return p
+
+    def rear(t):
+        k = min(1, t / 0.7)
+        shake = wave(t, 0, 8) * (1.2 if t > 0.6 else 0.3)
+        return {"body": (0, 0, 0, -9 * k, 0, 0), "neck": (0, 2 * k, -2 * k, -34 * k, 0, shake), "head": (0, 0, 0, 12 * k, 0, 0),
+                "still": (shake * 0.5, 1.5 * k, 0, 0, 0, 2 * shake), "stalk_l": (0, 0, 0, -24 * k, 0, 24 * k),
+                "stalk_r": (0, 0, 0, -24 * k, 0, -24 * k), "tail": (0, 0, 0, 9 * k, 0, 0)}
+
+    def strike(t):
+        k = 1 - min(1, t / 0.3) * 1.5 if t < 0.3 else -0.5 * (1 - (t - 0.3) / 0.7)
+        return {"neck": (0, 0, 4 * (1 - abs(k)), -34 * k, 0, 0), "head": (0, 0, 0, 12 * k, 0, 0), "body": (0, 0, 0, -9 * max(0, k), 0, 0),
+                "stalk_l": (0, 0, 0, 20 * (1 - k), 0, 14), "stalk_r": (0, 0, 0, 20 * (1 - k), 0, -14)}
+
+    def stun(t):
+        a = 360 * t
+        return {"neck": (0, -2, 0, 14, 0, 9 * wave(t)), "head": (0, 0, 0, 10, 14 * wave(t, 0.25), 10 * wave(t)),
+                "still": (0, 0, 0, 5 * wave(t, 0.3), 0, 8 * wave(t)), "stalk_l": (0, 0, 0, 25 * math.sin(math.radians(a)), 0, 25 * math.cos(math.radians(a))),
+                "stalk_r": (0, 0, 0, 25 * math.cos(math.radians(a)), 0, -25 * math.sin(math.radians(a)))}
+    m.anim(60, sleep), m.anim(40, base), m.anim(24, crawl), m.anim(24, rear), m.anim(12, strike), m.anim(40, stun)
+    return m, {"lady_vitriol_green": None, "lady_vitriol_yellow": {"green": "yellow"}, "lady_vitriol_red": {"green": "red"},
+               "lady_vitriol_bare": {"green": "none", "glass": "none"}}
+
+
 def boots():
     """Bottes portées (3d_armor) : la peau de jambe de Minecraft, 64 x 32, et l'image d'aperçu."""
     leather, wax = Model.material("boots", stain("5C4428", "6C5232", "7A5E3A", "8A6C44")), Model.material(
@@ -351,7 +425,7 @@ def main():
     check, stale = "--check" in sys.argv, 0
     os.makedirs(os.path.join(ROOT, "models"), exist_ok=True)
     skins = boots()
-    for make in (shade_slug, steam_toad, one_eyed_wader, gall_wraith):
+    for make in (shade_slug, steam_toad, one_eyed_wader, gall_wraith, lady_vitriol):
         m, variants = make()
         m.layout()
         data, path = m.b3d(), os.path.join(ROOT, "models", "netheraddons_%s.b3d" % m.name)

@@ -9,3 +9,8 @@ netheraddons_region_size (Taille des régions) int 700 400 2000
 netheraddons_weights_1 (Poids des biomes, étage I) string classic=40, sulfur=35, titans=25
 netheraddons_weights_2 (Poids des biomes, étage II) string classic=25, titans=20, obsidian=25, mechanical=15, abyss=15
 netheraddons_weights_3 (Poids des biomes, étage III) string classic=20, obsidian=10, mechanical=20, entrails=25, abyss=25
+
+# Délai avant qu'un boss vaincu ne revienne, en jours réels.
+netheraddons_boss_rebirth_days (Renaissance des boss, en jours) float 7 0.01 365
+# Multiplie les points de vie de tous les boss.
+netheraddons_boss_hp (Vie des boss, multiplicateur) float 1 0.1 10

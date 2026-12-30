@@ -2,7 +2,7 @@
 # Test d'intégration : le mod dans de VRAIS serveurs Luanti, mondes jetables de même graine.
 #   sans_technic : nether et mobs seuls, zones explorées dans un sens
 #   avec_technic : tous les mods de .deps/, zones explorées dans l'autre sens. Les terrains doivent être identiques.
-#   joueur_* : un vrai client connecté sans fenêtre, trois parties (joueur.sh). NA_SANS_JOUEUR=1 pour s'en passer.
+#   joueur_* : un vrai client connecté sans fenêtre, par parties (joueur.sh) ; « quatre » en connecte quatre. NA_SANS_JOUEUR=1 pour s'en passer.
 # Tout se passe dans tests/_tmp/itest/. Code de sortie : 0 si tout est bon.
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -13,7 +13,7 @@ WORK="$ROOT/tests/_tmp/itest"; M="$ROOT/.deps/mods"
 [ -d "$WORK" ] && rm -r "$WORK"
 echo "moteur : $("$BIN" --version 2>/dev/null | head -1)"
 fails=0
-PARTS="marais creatures lieux"; [ "${NA_SANS_JOUEUR:-0}" = 1 ] && PARTS=
+PARTS="marais creatures lieux"; BOSS="alambic combat victoire quatre"; [ "${NA_SANS_JOUEUR:-0}" = 1 ] && PARTS= && BOSS=
 
 scenario() { # <nom> <technic true|false> <port> <ordre 1|-1> <mods...>
 	name=$1; tech=$2; port=$3; order=$4; shift 4
@@ -56,17 +56,23 @@ report() { # <nom>
 if [ "${NA_SERIE:-0}" = 1 ]; then
 	scenario sans_technic false 30991 1 "$M/nether" "$M/mobs"
 	scenario avec_technic true 30992 -1 "$M"/*
-	for part in $PARTS; do sh "$ROOT/tests/integration/joueur.sh" "$part" 30994; done
+	for part in $PARTS $BOSS; do sh "$ROOT/tests/integration/joueur.sh" "$part" 30994; done
 else
 	port=30994
 	for part in $PARTS; do sh "$ROOT/tests/integration/joueur.sh" "$part" $port & port=$((port + 1)); done
 	scenario sans_technic false 30991 1 "$M/nether" "$M/mobs" &
 	scenario avec_technic true 30992 -1 "$M"/* &
 	wait
+	# le combat ensuite, deux par deux : plus de serveurs à la fois fausseraient les délais
+	for pair in "alambic combat" "victoire quatre"; do
+		[ -n "$BOSS" ] || break
+		for part in $pair; do sh "$ROOT/tests/integration/joueur.sh" "$part" $port & port=$((port + 1)); done
+		wait
+	done
 fi
 report sans_technic
 report avec_technic
-for part in $PARTS; do report "joueur_$part"; done
+for part in $PARTS $BOSS; do report "joueur_$part"; done
 echo "== mêmes terrains dans les deux sens d'exploration, avec et sans les autres mods"
 luajit "$ROOT/tests/integration/compare.lua" "$WORK/sans_technic/user/worlds/itest" "$WORK/avec_technic/user/worlds/itest" \
 	|| fails=$((fails + 1))

@@ -4,7 +4,7 @@
 |---|---|
 | Étage | I |
 | Ressource | Soufre cristallisé |
-| Grand site | L'Alambic Noyé, au plus 80 × 56 × 80 |
+| Grand site | L'Alambic Noyé, 82 × 62 × 82, plus les chaînes jusqu'à la voûte |
 | Boss | Dame Vitriol, celle qui goûte (320 PV, armure 80) |
 | Teintes | `#D9B93B` `#8F7A1F` `#A8432F` `#4B4A22` |
 | Lumière signature | `#FFC94A` ambre |
@@ -42,7 +42,7 @@ Régimes de la Bavombre : `glowstone` → lanterne qui vous suit ; glace → tra
 Précisions de jeu : le Crapeyser brûle devant lui et propulse derrière ou dessus ; une tape le déclenche. L'Échassier ne voit rien dans son dos et dresse le cou 0,65 s avant de frapper. Le Fielleux garde six blocs de distance et n'enveloppe que celui qui s'arrête quatre secondes.
 
 ## Grand site : L'Alambic Noyé
-Place trouvée 85 %, tirage 50 %, ~18 sites attendus. Méthode et définitions dans [les règles de structures](../commun/structures.md).
+Tirage 50 %, place trouvée dans 70 % des cas : 9 sites mesurés dans 26 régions de marais. Méthode et définitions dans [les règles de structures](../commun/structures.md).
 
 **L'idée :** une cathédrale-distillerie suspendue à l'envers au-dessus d'un lac d'acide. On la descend, et le lac monte.
 
@@ -61,9 +61,11 @@ Place trouvée 85 %, tirage 50 %, ~18 sites attendus. Méthode et définitions d
   ≈≈≈≈≈≈≈≈≈≈≈▼≈≈≈≈≈≈≈≈≈≈≈   lac d'acide
 ```
 
-- **Approche :** par les terrasses, puis un geyser qui vous dépose sur le premier balcon.
-- **Parcours :** trois vannes colorées à tourner. Chacune vide un serpentin, qui devient un toboggan vers l'étage du dessous.
-- **Retournement :** la troisième vanne remplit la Grande Fiole. On voit enfin la chose qui dormait au fond.
+- **Approche :** le lac est une cuvette de travertin posée sur le sol, aux flancs en gradins. Au bord, un piton de trois corniches, un geyser sur chacune, mène au Clocher ; une chaîne permet aussi d'y grimper. Près du site, la brume s'écarte (vue 130 nœuds).
+- **Parcours :** Clocher, Nef, Herbier, Dortoir, Grande Fiole. Trois vannes (rouge, jaune, verte) : chacune fait fondre le sirop figé d'un serpentin, qui devient un toboggan. Trois variantes par salle.
+- **Retournement :** la troisième vanne éclaircit le verre fumé de la Grande Fiole. On voit enfin la chose qui dormait au fond.
+- **Réveil :** tremper deux fois les lèvres dans la coupe de dégustation. Rien d'autre ne la réveille.
+- **Sortie :** une écoutille s'ouvre toujours de l'intérieur, sur un quai et une passerelle.
 - **Secret :** derrière une chute d'acide, une cuve d'eau claire et un jardin intact.
 - **Après la victoire :** le lac devient turquoise et sans danger, les fioles s'allument en blanc.
 
@@ -73,7 +75,9 @@ Une immense limace nacrée portant sur le dos un alambic de verre. La couleur du
 2. **60 à 25 % :** l'acide monte de 4 nœuds. On se bat sur les tuyaux, en tournant les vannes pour le faire redescendre.
 3. **25 à 0 % :** l'alambic se brise, elle se divise en trois. Les trois doivent tomber en moins de 15 s, sinon elles fusionnent avec 10 % de PV en plus.
 
-**À apprendre :** lui offrir un bloc comme à une Bavombre. Elle l'avale, et son attaque suivante change.
+**À apprendre :** lui offrir un bloc comme à une Bavombre. Elle l'avale, et son attaque suivante change : lumière, aveuglée 4 s ; glace, ses flaques gèlent ; obsidienne, sa charge l'assomme 5 s contre la paroi ; charbon, son souffle lui explose au nez.
+
+**Mesuré avec un vrai client :** attaques annoncées 1 à 1,4 s à l'avance. En restant immobile, le crachat coûte une douzaine de PV, le souffle et la charge 6 chacun.
 
 ## Merveille : L'Orgue des Geysers
 **L'idée :** un orgue de cathédrale dont chaque tuyau est planté sur un geyser. Le marais en joue tout seul, très mal, depuis des siècles.
@@ -102,4 +106,4 @@ Une immense limace nacrée portant sur le dos un alambic de verre. La couleur du
 
 ## Butin propre au biome
 - **Fabrication clé :** Bottes cirées au mucus. Protègent de l'acide 60 s, la réserve se refait au sec. L'ichor viendra avec les Entrailles.
-- **Trophée :** Fiole de Vitriol. Lance une flaque qui, au choix, ralentit ou propulse.
+- **Trophée :** Fiole de Vitriol. Lance une flaque qui propulse, ou qui englue si l'on est accroupi. Recharge 8 s.

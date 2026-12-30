@@ -42,5 +42,19 @@ return function(biomes)
 		M.weights[stage] = weights or default
 	end
 
+	-- Un nombre dans ses bornes, ou la valeur par défaut et un avertissement
+	local function number(key, default, low, high)
+		local text = core.settings:get(key)
+		if not text or text:trim() == "" then return default end
+		local value = tonumber(text)
+		if not value or value < low or value > high then
+			warn(("%s doit être entre %s et %s : %s utilisé"):format(key, low, high, default))
+			return default
+		end
+		return value
+	end
+	M.boss_rebirth_days = number("netheraddons_boss_rebirth_days", 7, 0.01, 365)
+	M.boss_hp = number("netheraddons_boss_hp", 1, 0.1, 10)
+
 	return M
 end

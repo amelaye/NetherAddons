@@ -47,6 +47,7 @@ function T.env(opts)
 			return {
 				get_string = function(_, k) return env.storage[k] or "" end,
 				set_string = function(_, k, v) env.storage[k] = v end,
+				to_table = function() return { fields = env.storage } end,
 			}
 		end,
 		register_node = function(name, def)
@@ -70,6 +71,13 @@ function T.env(opts)
 		register_craftitem = function(name, def) env.items[name] = def end,
 		register_tool = function(name, def) env.items[name] = def end,
 		register_craft = function(def) env.crafts[#env.crafts + 1] = def end,
+		-- sérialisation réduite à « clé=valeur »
+		serialize = function() return "" end,
+		deserialize = function(text)
+			local key, value = (text or ""):match("^(%w+)=(%w+)$")
+			return key and { [key] = value } or nil
+		end,
+		is_protected = function() return false end,
 		global_exists = function(name) return rawget(_G, name) ~= nil end,
 		registered_nodes = env.nodes, registered_items = env.items,
 	}

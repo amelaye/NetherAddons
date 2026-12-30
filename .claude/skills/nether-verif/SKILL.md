@@ -11,7 +11,7 @@ La liste de référence est dans `.claude/specs/commun/plan-et-recette.md`. Les 
 Travailler sur un monde jetable ou une copie. Ne jamais lancer de test, `/deleteblocks` ou régénération sur le monde du serveur sans accord explicite : les constructions seraient perdues.
 
 ## Du plus rapide au plus lent
-1. `luacheck` sur les fichiers modifiés.
+1. `make lint`. Ne jamais donner `tests/` entier à luacheck : les mondes jetables contiennent un lien vers le projet, il tourne sans fin.
 2. Tests `luajit` des fonctions pures : régions, tirages, placement.
 3. Démarrage d'un serveur sur un monde neuf avec les réglages de profondeur du serveur, puis lecture des logs. Zéro erreur, zéro avertissement venant du mod.
 4. Génération d'une zone par étage, avec mesure du temps par chunk, avec et sans le mod.

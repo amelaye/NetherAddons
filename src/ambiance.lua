@@ -9,6 +9,7 @@ local EVERY, FADE = 2, 3 -- secondes : contrôle du biome, durée d'une transiti
 local MOODS = {
 	sulfur = {
 		color = { 178, 138, 40 }, distance = 60, start = 0.12,
+		open = 130, -- près d'un grand site, la brume s'écarte : sa silhouette doit se lire de loin
 		every = { 3, 8 },
 		sounds = {
 			{ "netheraddons_geyser_boil", 0.22, 0.7, 1.1 }, { "netheraddons_hiss", 0.12, 0.7, 1.0 },
@@ -17,7 +18,7 @@ local MOODS = {
 	},
 }
 
-return function(players)
+return function(players, structures)
 	local M = { moods = MOODS }
 
 	function M.is_soft(player) return player:get_meta():get_string(KEY) == "doux" end
@@ -57,10 +58,12 @@ return function(players)
 			local mood = MOODS[state.biome or ""]
 			if mood ~= state.mood then start_mood(player, state, mood) end
 			state.soft = M.is_soft(player)
+			state.wide = mood and mood.open and structures.big_near(state.pos, 75)
 		end
 		if state.sky_from then
 			local mood = state.mood
-			local far = state.lifted and 190 or mood and mood.distance * (state.soft and 2 or 1) or 190
+			local far = state.lifted and 190 or mood and (state.wide and mood.open or mood.distance * (state.soft and 2 or 1))
+				or 190
 			if state.sky_goal ~= far then -- brume levée, option changée : repartir de l'état présent, en douceur
 				state.sky_goal, state.sky_from, state.fade = far, state.sky_now, 0
 			end
