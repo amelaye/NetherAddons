@@ -6,7 +6,8 @@ local snd = {
 	stone = default.node_sound_stone_defaults(), sand = default.node_sound_sand_defaults(),
 	dirt = default.node_sound_dirt_defaults(), glass = default.node_sound_glass_defaults(),
 	gravel = default.node_sound_gravel_defaults(), metal = default.node_sound_metal_defaults(),
-	leaves = default.node_sound_leaves_defaults(), water = default.node_sound_water_defaults(),
+	leaves = default.node_sound_leaves_defaults(), wood = default.node_sound_wood_defaults(),
+	water = default.node_sound_water_defaults(),
 }
 local groups = {
 	rock = { cracky = 3, workable_with_nether_tools = 3 },
@@ -60,6 +61,8 @@ local function liquid(name, description, flowing_description, def)
 	return source
 end
 
+M.snd, M.groups, M.terrain, M.liquid = snd, groups, terrain, liquid
+
 local sludge = liquid("radioactive_sludge", S("Boue radioactive"), S("Boue radioactive qui coule"),
 	{ light = 11, viscosity = 5, damage = 1, length = 4.8, color = { a = 210, r = 90, g = 140, b = 10 } })
 local toxic = liquid("toxic_pool", S("Eau toxique"), S("Eau toxique qui coule"),
@@ -68,6 +71,10 @@ local acid = liquid("acid", S("Acide sulfurique"), S("Acide sulfurique qui coule
 	{ light = 7, viscosity = 1, damage = 2, length = 3.2, color = { a = 180, r = 170, g = 130, b = 20 } })
 local ichor = liquid("ichor", S("Ichor"), S("Ichor qui coule"),
 	{ light = 6, viscosity = 6, damage = 0, length = 5.6, color = { a = 210, r = 110, g = 24, b = 48 } })
+
+-- Eau des vasques : tiède, laiteuse, sans danger. Elle rince l'acide et soulage un peu (src/biomes/sulfur/hazards.lua).
+local spring = liquid("mineral_water", S("Eau minérale"), S("Eau minérale qui coule"),
+	{ light = 5, viscosity = 1, damage = 0, length = 4.4, color = { a = 120, r = 110, g = 190, b = 180 } })
 
 -- rock   : la roche de fond
 -- layers : autres matières, dans l'ordre de priorité. Répartition `by` (voir mapgen.lua) :
@@ -78,6 +85,7 @@ local ichor = liquid("ichor", S("Ichor"), S("Ichor qui coule"),
 -- floor  : le sol, sur `depth` blocs sous une caverne ; floor2 par grandes plaques
 -- roof   : la peau des plafonds, par plaques
 -- shore  : fond et rives des lacs
+-- terraces : cascades de vasques (src/terraces.lua), taillées dans la matière `shore`
 -- light  : lampes naturelles, en petits amas ; `lamps` est la part des emplacements possibles qui en reçoit
 M.palette = {
 	sulfur = {
@@ -94,7 +102,8 @@ M.palette = {
 		floor2 = terrain("sulfur_crust", S("Croûte de soufre"), "gravel", "soil"),
 		roof = "netheraddons:sulfur_crust", shore = "netheraddons:travertine",
 		light = terrain("bile_lantern", S("Lanterne de bile"), "glass", "lamp", 13), lamps = 0.8,
-		lakes = { liquids = { acid }, chance = 0.85, min = 6, max = 15, depth = 3 },
+		lakes = { liquids = { acid }, chance = 1, min = 6, max = 15, depth = 3 },
+		terraces = { liquid = spring, chance = 0.25 },
 	},
 	titans = {
 		rock = terrain("ossuary_rock", S("Roche d'ossuaire"), "stone", "rock"),
@@ -144,7 +153,7 @@ M.palette = {
 		floor2 = terrain("pale_flesh", S("Chair pâle"), "leaves", "flesh"),
 		roof = "netheraddons:pale_flesh", shore = "netheraddons:nacre",
 		light = terrain("biolume_node", S("Bulbe bioluminescent"), "leaves", "lamp", 12), lamps = 0.75,
-		lakes = { liquids = { ichor }, chance = 0.6, min = 6, max = 14, depth = 3 },
+		lakes = { liquids = { ichor }, chance = 0.8, min = 6, max = 14, depth = 3 },
 	},
 	abyss = {
 		rock = terrain("abyss_rock", S("Roche des abysses"), "stone", "rock"),

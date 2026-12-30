@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Fabrique les créatures : models/*.b3d (blocs articulés, animés) et leurs peaux textures/*.png.
+
+  python3 -I tools/make_models.py            écrit tout
+  python3 -I tools/make_models.py --check    code 1 si un fichier n'est pas à jour
+
+Unité : le pixel, 1/16 de bloc. Repère : +x à droite, +y en haut, +z devant. Chaque face a sa zone dans la peau, un
+pixel de peau par pixel de modèle, avec les mêmes matières que les blocs : quatre teintes proches, pas de contour.
+"""
+import math, os, struct, sys
+sys.dont_write_bytecode = True
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import make_textures as mt
+
+SCALE = 10 / 16  # le moteur compte dix unités par bloc
+ATLAS = 128
+FACES = {  # normale, puis coins (a, b, c, d) en partant du haut à gauche vu de face : 0 ou 1 sur chaque axe
+    "right": ((1, 0, 0), ((1, 1, 1), (1, 1, 0), (1, 0, 0), (1, 0, 1))),
+    "left": ((-1, 0, 0), ((0, 1, 0), (0, 1, 1), (0, 0, 1), (0, 0, 0))),
+    "top": ((0, 1, 0), ((0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1))),
+    "bottom": ((0, -1, 0), ((0, 0, 1), (1, 0, 1), (1, 0, 0), (0, 0, 0))),
+    "front": ((0, 0, 1), ((0, 1, 1), (1, 1, 1), (1, 0, 1), (0, 0, 1))),
+    "back": ((0, 0, -1), ((1, 1, 0), (0, 1, 0), (0, 0, 0), (1, 0, 0))),
+}
+
+
+def quat(rx, ry, rz):
+    """Degrés, dans l'ordre roulis, tangage, lacet. Le moteur applique le conjugué de ce qui est écrit."""
+    def mul(a, b):
+        return (a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+                a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0])
+    x, y, z = (math.radians(v) / 2 for v in (rx, ry, rz))
+    w, a, b, c = mul(mul((math.cos(y), 0, math.sin(y), 0), (math.cos(x), math.sin(x), 0, 0)), (math.cos(z), 0, 0, math.sin(z)))
+    return w, -a, -b, -c
+
+
+class Model:
+    def __init__(self, name, materials):
+        self.name, self.bones, self.order, self.anims, self.length = name, {}, [], [], 1
+        self.skin = {m: self.material(name + m, make) for m, make in materials.items()}
+        self.faces, self.marks = [], {}
+
+    @staticmethod
+    def material(name, make):
+        return make(name).rows()
+
+    def bone(self, name, pivot, parent=None):
+        """pivot : position absolue, en pixels"""
+        self.bones[name] = {"pivot": pivot, "parent": parent, "boxes": []}
+        self.order.append(name)
+        return self
+
+    def box(self, bone, x, y, z, w, h, d, material, **faces):
+        """Coin bas-arrière-gauche absolu et taille. faces : matière d'une face en particulier."""
+        self.bones[bone]["boxes"].append((x, y, z, w, h, d, material, faces))
+        return self
+
+    def mark(self, bone, index, face, *spots):
+        """Taches peintes sur une face : (x, y, largeur, hauteur, couleur)"""
+        self.marks[(bone, index, face)] = spots
+        return self
+
+    def anim(self, frames, pose):
+        """pose(t) avec t de 0 à 1 -> { os: (dx, dy, dz, rx, ry, rz[, échelle x, y, z]) }. Renvoie (début, fin)."""
+        start = self.length
+        self.anims.append((start, frames, pose))
+        self.length += frames + 1
+        return start, start + frames
+
+    def layout(self):
+        """Range les faces dans la peau, par étagères, de la plus haute à la plus basse."""
+        items = []
+        for b in self.order:
+            for i, (x, y, z, w, h, d, material, faces) in enumerate(self.bones[b]["boxes"]):
+                for f in FACES:
+                    fw, fh = {"right": (d, h), "left": (d, h), "top": (w, d), "bottom": (w, d)}.get(f, (w, h))
+                    items.append((max(1, round(fh)), max(1, round(fw)), b, i, f, faces.get(f, material)))
+        items.sort(key=lambda t: (-t[0], -t[1]))
+        x = y = shelf = 0
+        for fh, fw, b, i, f, material in items:
+            if x + fw > ATLAS:
+                x, y, shelf = 0, y + shelf, 0
+            shelf = max(shelf, fh)
+            if y + fh > ATLAS:
+                raise SystemExit("peau trop petite : " + self.name)
+            self.faces.append((b, i, f, x, y, fw, fh, material))
+            x += fw
+
+    def paint(self, swap=None):
+        """La peau ; swap : { matière: autre matière } pour les variantes."""
+        rows = [[(0, 0, 0, 0)] * ATLAS for _ in range(ATLAS)]
+        for n, (b, i, f, x, y, w, h, material) in enumerate(self.faces):
+            tile = self.skin[(swap or {}).get(material, material)]
+            for v in range(h):
+                for u in range(w):
+                    p = tile[(v + n * 5) % 16][(u + n * 3) % 16]
+                    rows[y + v][x + u] = p if len(p) == 4 else p + (255,)
+            for sx, sy, sw, sh, color in self.marks.get((b, i, f), ()):
+                for v in range(sy, min(h, sy + sh)):
+                    for u in range(sx, min(w, sx + sw)):
+                        c = mt.rgb(color)
+                        rows[y + v][x + u] = c if len(c) == 4 else c + (255,)
+        return rows
+
+    def b3d(self):
+        def chunk(tag, body):
+            return tag + struct.pack("<i", len(body)) + body
+        verts, tris, weights = [], [], {b: [] for b in self.order}
+        for b, i, f, u0, v0, w, h, _ in self.faces:
+            x, y, z, bw, bh, bd, _, _ = self.bones[b]["boxes"][i]
+            normal, corners = FACES[f]
+            first = len(verts)
+            for (cx, cy, cz), (u, v) in zip(corners, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                # la vue « de face » d'un côté se lit de gauche à droite : le miroir évite les yeux inversés
+                verts.append(struct.pack("<8f", (x + cx * bw) * SCALE, (y + cy * bh) * SCALE, (z + cz * bd) * SCALE, *normal,
+                                         (u0 + u * w) / ATLAS, (v0 + v * h) / ATLAS))
+                weights[b].append(struct.pack("<if", len(verts) - 1, 1.0))
+            a, c, d = (self.corner(f, k, x, y, z, bw, bh, bd) for k in (0, 1, 2))
+            e1, e2 = [c[k] - a[k] for k in range(3)], [d[k] - a[k] for k in range(3)]
+            cross = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+            out = sum(cross[k] * normal[k] for k in range(3)) > 0
+            for t in ((0, 1, 2), (0, 2, 3)):
+                t = t if out else t[::-1]
+                tris.append(struct.pack("<3i", *(first + k for k in t)))
+
+        poses = {b: {} for b in self.order}
+        for start, frames, pose in self.anims:
+            for k in range(frames + 1):
+                now = pose(k / frames)
+                for b in self.order:
+                    poses[b][start + k] = tuple(now.get(b, ())) + (0,) * (6 - len(now.get(b, ()))) if len(
+                        now.get(b, ())) < 6 else tuple(now[b])
+
+        def node(b):
+            bone = self.bones[b]
+            base = self.bones[bone["parent"]]["pivot"] if bone["parent"] else (0, 0, 0)
+            rest = [bone["pivot"][k] - base[k] for k in range(3)]
+            keys = b""
+            for frame, p in sorted(poses[b].items()):
+                s = p[6:9] if len(p) >= 9 else (1, 1, 1)
+                keys += struct.pack("<i10f", frame, *((rest[k] + p[k]) * SCALE for k in range(3)), *s, *quat(*p[3:6]))
+            body = b.encode() + b"\0" + struct.pack("<10f", *(v * SCALE for v in rest), 1, 1, 1, 1, 0, 0, 0)
+            body += chunk(b"BONE", b"".join(weights[b])) + chunk(b"KEYS", struct.pack("<i", 7) + keys)
+            for child in self.order:
+                if self.bones[child]["parent"] == b:
+                    body += node(child)
+            return chunk(b"NODE", body)
+
+        skin = ("netheraddons_%s.png" % self.name).encode() + b"\0"
+        texs = chunk(b"TEXS", skin + struct.pack("<2i5f", 1, 2, 0, 0, 1, 1, 0))
+        brus = chunk(b"BRUS", struct.pack("<i", 1) + b"skin\0" + struct.pack("<5f2ii", 1, 1, 1, 1, 0, 1, 0, 0))
+        mesh = chunk(b"MESH", struct.pack("<i", -1) + chunk(b"VRTS", struct.pack("<3i", 1, 1, 2) + b"".join(verts))
+                     + chunk(b"TRIS", struct.pack("<i", 0) + b"".join(tris)))
+        root = b"root\0" + struct.pack("<10f", 0, 0, 0, 1, 1, 1, 1, 0, 0, 0) + mesh
+        root += chunk(b"ANIM", struct.pack("<2if", 0, self.length, 30))
+        for b in self.order:
+            if not self.bones[b]["parent"]:
+                root += node(b)
+        return chunk(b"BB3D", struct.pack("<i", 1) + texs + brus + chunk(b"NODE", root))
+
+    @staticmethod
+    def corner(f, k, x, y, z, w, h, d):
+        c = FACES[f][1][k]
+        return x + c[0] * w, y + c[1] * h, z + c[2] * d
+
+
+def wave(t, phase=0.0, turns=1):
+    return math.sin(2 * math.pi * (turns * t + phase))
+
+
+def stain(*pal):
+    return lambda n: mt.Tex(n, list(pal)).blotch([2, 4, 4, 1.5], 5, 5, 0.25)
+
+
+# Bavombre : une ombre molle au ventre de verre. Le bloc avalé se voit dans son dos. --------------------------------
+def shade_slug():
+    m = Model("shade_slug", {
+        "skin": stain("3A3350", "463E5E", "524A6C", "64597E"), "sole": stain("7FA590", "95BBA5", "ABCDB8", "C8E2D0"),
+        "core": stain("6A5E88", "786C96", "867AA4", "9A8EB6"), "eye": stain("E8D26A", "F0DE84", "F6E89C", "FCF2BC"),
+        "light": lambda n: mt.glowing(n, ["D08A2C", "E2A83A", "F2BE50", "FAD470", "FFE48E", "FFF4C8"], 0.5, 5),
+        "ice": lambda n: mt.Tex(n, ["8EC4E4", "A8D6EE", "C2E6F6", "E2F6FF"]).shards(10, [1, 2, 0, 3]),
+        "obsidian": stain("100C18", "1A1426", "261C36", "3E2E5A"), "coal": lambda n: mt.cracks(
+            n, ["1E1C1E", "2A2628", "363032", "C8521C", "FFA03C"], 0.24),
+    })
+    m.bone("tail", (0, 0, -5)).box("tail", -5, 0, -16, 10, 5, 11, "skin", bottom="sole").box("tail", -3, 0, -20, 6, 3, 4, "skin")
+    m.box("tail", -6, 0, -15, 12, 1.5, 10, "sole")
+    m.bone("body", (0, 0, 0)).box("body", -6, 1, -6, 12, 7, 12, "skin").box("body", -7, 0, -6, 14, 1.5, 12, "sole")
+    m.bone("core", (0, 8, -1), "body").box("core", -4, 7, -5, 8, 5, 8, "core")
+    m.bone("head", (0, 1, 5)).box("head", -5, 0, 5, 10, 8, 7, "skin", bottom="sole").box("head", -6, 0, 5, 12, 1.5, 6, "sole")
+    m.mark("head", 0, "front", (3, 6, 4, 1, "2A2438"))
+    for side, x in (("l", -4), ("r", 2)):
+        m.bone("stalk_" + side, (x + 1, 8, 10), "head").box("stalk_" + side, x, 7, 9, 2, 5, 2, "skin")
+        m.box("stalk_" + side, x - 0.5, 12, 8.5, 3, 3, 3, "eye")
+        m.mark("stalk_" + side, 1, "front", (1, 1, 1, 2, "2A2438"))
+
+    def stand(t):
+        b = 1 + 0.04 * wave(t)
+        return {"body": (0, 0, 0, 0, 0, 0, 1, b, 1), "head": (0, 0, 0, 3 * wave(t, 0.2), 0, 0),
+                "stalk_l": (0, 0, 0, 6 * wave(t), 0, 8 + 5 * wave(t, 0.3)), "stalk_r": (0, 0, 0, 6 * wave(t, 0.4), 0, -8 + 5 * wave(t)),
+                "core": (0, 0, 0, 0, 0, 0, b, b, b)}
+
+    def walk(t):
+        s = wave(t)
+        return {"tail": (0, 0, 1.5 * s, 0, 5 * wave(t, 0.25), 0, 1, 1 - 0.1 * s, 1 + 0.12 * s),
+                "body": (0, 0, 0, 0, 0, 0, 1, 1 + 0.12 * s, 1 - 0.1 * s), "core": (0, 0.6 * s, 0, 4 * s, 0, 0),
+                "head": (0, 0, 1.6 * wave(t, 0.3), 4 * wave(t, 0.1), -4 * s, 0),
+                "stalk_l": (0, 0, 0, 10 * wave(t, 0.2), 0, 8), "stalk_r": (0, 0, 0, 10 * wave(t, 0.5), 0, -8)}
+
+    def eat(t):
+        g = math.sin(math.pi * t)
+        return {"head": (0, 2 * g, 1, -28 * g, 0, 0), "body": (0, 0, 0, 0, 0, 0, 1 + 0.1 * g, 1 + 0.15 * g, 1),
+                "core": (0, 0, 0, 0, 0, 0, 1 + 0.35 * g, 1 + 0.35 * g, 1 + 0.35 * g),
+                "stalk_l": (0, 0, 0, -20 * g, 0, 14), "stalk_r": (0, 0, 0, -20 * g, 0, -14)}
+    m.anim(40, stand), m.anim(24, walk), m.anim(24, eat)
+    return m, {"shade_slug": None, "shade_slug_light": {"core": "light"}, "shade_slug_ice": {"core": "ice"},
+               "shade_slug_obsidian": {"core": "obsidian"}, "shade_slug_coal": {"core": "coal"}}
+
+
+# Crapeyser : un crapaud qui porte un geyser sur le dos. ------------------------------------------------------------
+def steam_toad():
+    m = Model("steam_toad", {
+        "skin": stain("8A5A26", "9C6A30", "AE7A3A", "C49450"), "belly": stain("D8C48C", "E2D09C", "ECDCAE", "F4E8C4"),
+        "crust": lambda n: mt.beds(n, ["C2B086", "D0C098", "DCCEAA", "E8DEC0"]), "eye": stain("E0B030", "ECC24A", "F4D266", "FCE48A"),
+    })
+    m.bone("body", (0, 4, 0)).box("body", -9, 3, -9, 18, 9, 17, "skin", bottom="belly", front="skin")
+    m.box("body", -7, 11.5, -7, 14, 2, 12, "skin")
+    m.mark("body", 0, "back", (4, 3, 2, 2, "6E4620"), (11, 5, 2, 2, "6E4620"))
+    m.mark("body", 0, "left", (3, 2, 2, 2, "6E4620"), (9, 4, 3, 2, "6E4620"), (13, 1, 2, 2, "6E4620"))
+    m.mark("body", 0, "right", (2, 3, 2, 2, "6E4620"), (8, 1, 3, 2, "6E4620"), (12, 5, 2, 2, "6E4620"))
+    m.bone("vent", (0, 13, -2), "body").box("vent", -4, 13, -6, 8, 3, 8, "crust").box("vent", -3, 16, -5, 6, 2, 6, "crust")
+    m.mark("vent", 1, "top", (1, 1, 4, 4, "3C3222"), (2, 2, 2, 2, "F09A30"))
+    m.bone("sac", (0, 5, 8), "body").box("sac", -7, 3, 7, 14, 5, 3, "belly")
+    m.bone("jaw", (0, 8, 7), "body").box("jaw", -8, 8, 6, 16, 4, 5, "skin")
+    m.mark("jaw", 0, "front", (0, 3, 16, 1, "5A3818"), (3, 1, 1, 1, "5A3818"), (12, 1, 1, 1, "5A3818"))
+    for x in (-8, 4):
+        m.box("jaw", x, 11, 5, 4, 4, 4, "skin", front="eye")
+        m.mark("jaw", 1 if x < 0 else 2, "front", (1, 1, 2, 1, "3A2410"))
+    for side, x in (("l", -12), ("r", 8)):
+        m.bone("arm_" + side, (x + 2, 6, 6)).box("arm_" + side, x, 0, 4, 4, 7, 4, "skin").box("arm_" + side, x - 0.5, 0, 4, 5, 1.5, 7, "belly")
+        m.bone("leg_" + side, (x + 2, 6, -6)).box("leg_" + side, x - 0.5, 2, -11, 5, 8, 9, "skin")
+        m.box("leg_" + side, x - 0.5, 0, -8, 5, 2, 10, "belly")
+
+    def stand(t):
+        g = max(0, wave(t, 0, 2))
+        return {"sac": (0, 0, 0.6 * g, 0, 0, 0, 1 + 0.06 * g, 1 + 0.25 * g, 1 + 0.4 * g), "body": (0, 0.3 * wave(t), 0)}
+
+    def hop(t):
+        j = math.sin(math.pi * t)
+        return {"body": (0, 5 * j, 0, -12 * wave(t), 0, 0), "arm_l": (0, 4 * j, 0, -50 * j, 0, 0), "arm_r": (0, 4 * j, 0, -50 * j, 0, 0),
+                "leg_l": (0, 4 * j, -2 * j, 55 * j, 0, 0), "leg_r": (0, 4 * j, -2 * j, 55 * j, 0, 0)}
+
+    def swell(t):
+        # il gonfle, tremble, puis se vide d'un coup
+        g = min(1, t / 0.8) if t < 0.85 else max(0, 1 - (t - 0.85) / 0.08)
+        shake = 0.5 * wave(t, 0, 12) * g
+        return {"body": (shake, 1.5 * g, 0, 0, 0, 0, 1 + 0.32 * g, 1 + 0.38 * g, 1 + 0.25 * g),
+                "sac": (0, 0, g, 0, 0, 0, 1 + 0.2 * g, 1 + 0.7 * g, 1 + 1.4 * g), "vent": (0, 0.6 * g, 0, 0, 0, 0, 1, 1 + 0.4 * g, 1)}
+    m.anim(40, stand), m.anim(16, hop), m.anim(42, swell)
+    return m, {"steam_toad": None}
+
+
+# Échassier borgne : quatre blocs de haut, deux roseaux pour pattes, un seul œil. -----------------------------------
+def one_eyed_wader():
+    m = Model("one_eyed_wader", {
+        "reed": lambda n: mt.strands(n, ["7E742C", "94883A", "A89C48", "BCB05C"]), "feather": stain("8E8776", "9E9786", "AEA796", "C2BCAC"),
+        "wing": stain("7A3A28", "8A4632", "9A543E", "AC644C"), "beak": stain("3E3830", "4A443A", "565044", "686052"),
+        "eye": stain("F0A028", "F6B23C", "FCC456", "FFD87C"),
+    })
+    m.bone("body", (0, 36, 0)).box("body", -5, 34, -9, 10, 9, 16, "feather").box("body", -3, 36, -16, 6, 5, 7, "wing")
+    m.box("body", -4, 33, -6, 8, 1.5, 10, "feather")
+    for side, x, wx in (("l", -3.5, -7), ("r", 1.5, 5)):
+        m.bone("wing_" + side, (wx + 1, 42, 4), "body").box("wing_" + side, wx, 35, -10, 2, 8, 15, "wing")
+        m.bone("thigh_" + side, (x + 1, 35, 0)).box("thigh_" + side, x, 18, -1, 2, 17, 2, "reed")
+        m.bone("shin_" + side, (x + 1, 18, 0), "thigh_" + side).box("shin_" + side, x, 0, -1, 2, 18, 2, "reed")
+        m.box("shin_" + side, x - 0.5, 16.5, -1.5, 3, 3, 3, "reed").box("shin_" + side, x - 1.5, 0, -2, 5, 1, 7, "reed")
+    m.bone("neck", (0, 42, 6), "body").box("neck", -2, 40, 5, 4, 12, 4, "feather")
+    m.bone("neck2", (0, 51, 7), "neck").box("neck2", -1.5, 51, 5.5, 3, 8, 3, "feather")
+    m.bone("head", (0, 59, 7), "neck2").box("head", -3.5, 57, 4, 7, 7, 8, "feather").box("head", -1, 58, 12, 2, 2, 15, "beak")
+    m.box("head", -2.5, 60, 11, 5, 4, 1.8, "eye").box("head", -1, 63, -2, 2, 2, 7, "wing").box("head", -1, 56.6, 12, 2, 1.4, 11, "beak")
+    m.mark("head", 2, "front", (2, 1, 1, 2, "2A1A08"))
+
+    def rest(t, up=0.0):
+        s = wave(t)
+        return {"neck": (0, 0, 0, 24 - 24 * up + 2 * s, 0, 0), "neck2": (0, 0, 0, -44 + 40 * up + 2 * wave(t, 0.2), 0, 0),
+                "head": (0, 0, 0, 24 - 20 * up, 10 * wave(t, 0.1) * (1 - up), 0), "body": (0, 0.4 * s, 0)}
+
+    def stride(t, angle, lean):
+        p = rest(t, 0.3)
+        for side, phase in (("l", 0), ("r", 0.5)):
+            swing = wave(t, phase)
+            p["thigh_" + side] = (0, 0, 0, -angle * swing, 0, 0)
+            p["shin_" + side] = (0, 0, 0, angle * 1.3 * max(0, wave(t, phase + 0.25)), 0, 0)
+        p["body"] = (0, 0.8 * abs(wave(t)), 0, lean, 0, 0)
+        return p
+
+    def run(t):
+        p = stride(t, 38, 10)
+        p["wing_l"], p["wing_r"] = (0, 0, 0, 0, 0, -25 - 12 * wave(t, 0, 2)), (0, 0, 0, 0, 0, 25 + 12 * wave(t, 0, 2))
+        return p
+
+    def strike(t):
+        # le cou se dresse, puis le bec tombe
+        k = min(1, t / 0.6) if t < 0.6 else 1 - 2.4 * min(1, (t - 0.6) / 0.15) if t < 0.75 else -1.4 * (1 - (t - 0.75) / 0.25)
+        return {"neck": (0, 0, 0, 24 - 40 * k, 0, 0), "neck2": (0, 0, 0, -44 + 30 * k if k > 0 else -44 - 50 * k, 0, 0),
+                "head": (0, 0, 0, 24 + 12 * k, 0, 0), "body": (0, 0, 0, -10 * k, 0, 0),
+                "wing_l": (0, 0, 0, 0, 0, -50 * abs(k)), "wing_r": (0, 0, 0, 0, 0, 50 * abs(k))}
+    m.anim(50, rest), m.anim(30, lambda t: stride(t, 22, 0)), m.anim(18, run), m.anim(28, strike), m.anim(30, lambda t: rest(t, 1.0))
+    return m, {"one_eyed_wader": None}
+
+
+# Fielleux : une nuée qui a presque forme humaine, avant de prendre la vôtre. ---------------------------------------
+def gall_wraith():
+    m = Model("gall_wraith", {
+        "mist": lambda n: mt.gas(n, ["B8AC3490", "C8BC40A0", "D8CC54B0"]), "deep": lambda n: mt.gas(n, ["8A8028B0", "9A9030C0", "AAA03CD0"]),
+    })
+    m.bone("body", (0, 14, 0)).box("body", -4, 12, -2, 8, 12, 4, "mist").box("body", -2.5, 14, -1, 5, 8, 2, "deep")
+    m.bone("head", (0, 24, 0), "body").box("head", -4, 24, -4, 8, 8, 8, "mist")
+    m.mark("head", 0, "front", (1, 3, 2, 2, "4A4410E0"), (5, 3, 2, 2, "4A4410E0"), (3, 6, 2, 1, "4A4410C0"))
+    for side, x in (("l", -8), ("r", 4)):
+        m.bone("arm_" + side, (x + 2, 23, 0), "body").box("arm_" + side, x, 12, -2, 4, 12, 4, "mist")
+    m.bone("trail", (0, 13, 0), "body").box("trail", -4, 6, -2, 8, 7, 4, "mist").box("trail", -3, 1, -3, 5, 6, 3, "mist")
+    m.bone("wisp", (0, 6, -1), "trail").box("wisp", -1, -4, -4, 3, 6, 3, "mist")
+
+    def drift(t, reach):
+        s = wave(t)
+        return {"body": (0, 1.2 * s, 0, 4 + 3 * reach, 0, 2 * wave(t, 0.3)), "head": (0, 0, 0, -4 * s, 6 * wave(t, 0.2), 0),
+                "arm_l": (0, 0, 0, -10 - 65 * reach + 6 * s, 0, -8), "arm_r": (0, 0, 0, -10 - 65 * reach - 6 * s, 0, 8),
+                "trail": (0, 0, 0, 14 * wave(t, 0.4), 0, 0), "wisp": (0, 0, 0, 24 * wave(t, 0.6), 0, 10 * s)}
+    m.anim(50, lambda t: drift(t, 0)), m.anim(30, lambda t: drift(t, 1))
+    return m, {"gall_wraith": None}
+
+
+def boots():
+    """Bottes portées (3d_armor) : la peau de jambe de Minecraft, 64 x 32, et l'image d'aperçu."""
+    leather, wax = Model.material("boots", stain("5C4428", "6C5232", "7A5E3A", "8A6C44")), Model.material(
+        "wax", stain("7FA590", "9CC4AC", "BFE0CB", "D6EEDC"))
+    clear = (0, 0, 0, 0)
+
+    def rows(w, h, inside):
+        return [[(leather if inside(x, y) == 1 else wax)[y % 16][x % 16] + (255,) if inside(x, y) else clear for x in range(w)]
+                for y in range(h)]
+    worn = rows(64, 32, lambda x, y: (2 if y >= 30 or (y == 29 and x % 3 == 0) else 1 if y >= 25 else 0) if x < 16 and y >= 20
+                else 2 if 8 <= x < 12 and 16 <= y < 20 else 0)
+    preview = rows(16, 32, lambda x, y: (2 if y >= 30 else 1 if y >= 26 else 0) if 4 <= x < 12 else 0)
+    return {"boots_waxed_worn": worn, "boots_waxed_worn_preview": preview}
+
+
+def main():
+    check, stale = "--check" in sys.argv, 0
+    os.makedirs(os.path.join(ROOT, "models"), exist_ok=True)
+    skins = boots()
+    for make in (shade_slug, steam_toad, one_eyed_wader, gall_wraith):
+        m, variants = make()
+        m.layout()
+        data, path = m.b3d(), os.path.join(ROOT, "models", "netheraddons_%s.b3d" % m.name)
+        if check:
+            if not os.path.exists(path) or open(path, "rb").read() != data:
+                print("à refaire : " + os.path.relpath(path, ROOT))
+                stale = 1
+        else:
+            open(path, "wb").write(data)
+            print("%s : %d images, animations %s" % (m.name, m.length, " ".join("%d-%d" % (s, s + n) for s, n, _ in m.anims)))
+        for name, swap in variants.items():
+            skins[name] = m.paint(swap)
+    for name, rows in skins.items():
+        path = os.path.join(ROOT, "textures", "netheraddons_%s.png" % name)
+        if not check:
+            mt.png(path, rows)
+        elif not os.path.exists(path) or mt.pixels(path) != b"".join(b"\0" + bytes(v for p in r for v in p) for r in mt.full(rows)):
+            print("à refaire : " + os.path.relpath(path, ROOT))
+            stale = 1
+    sys.exit(stale)
+
+
+if __name__ == "__main__":
+    main()

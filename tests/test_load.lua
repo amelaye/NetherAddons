@@ -14,18 +14,79 @@ T.describe("chargement", function()
 end)
 
 T.describe("blocs", function()
-	T.it("textures présentes, portails possibles, jamais dans le groupe radioactive", function()
+	-- Blocs bâtis : un portail ne doit pas s'ouvrir dans une structure
+	local BUILT = { "mosaic_", "bath_valve", "travertine_seal", "stalactite", "stalagmite", "singing_", "canvas",
+		"cart_wheel", "notebook", "limescale", "_brick", "_polished", "_planks", "blue_torch", "cured_acid", "sulfur_gas$" }
+	local function is_built(name)
+		for _, part in ipairs(BUILT) do if name:find(part) then return true end end
+		return false
+	end
+	local function exists(file)
+		local f = io.open(T.root .. "/textures/" .. file)
+		T.ok(f, "texture absente : " .. file)
+		f:close()
+	end
+	T.it("textures présentes, portails possibles sur le terrain et refusés dans le bâti, jamais radioactifs", function()
 		local count = 0
 		for name, def in pairs(T.env().nodes) do
 			count = count + 1
-			T.eq(def.is_ground_content, true, name)
+			T.eq(def.is_ground_content, not is_built(name), name)
 			T.eq(def.groups.radioactive, nil, name)
-			local f = io.open(T.root .. "/textures/" .. def.tiles[1].name)
-			T.ok(f, "texture absente : " .. def.tiles[1].name)
-			f:close()
+			for _, tile in ipairs(def.tiles) do exists(tile.name) end
 			if def.light_source then T.eq(def.paramtype, "light", name) end
 		end
-		T.eq(count, 47 + 8)
+		T.ok(count > 100, count .. " blocs")
+	end)
+	T.it("objets : images présentes, et chaque recette ne cite que des objets connus", function()
+		local env = T.env()
+		for _, def in pairs(env.items) do exists(def.inventory_image) end
+		local function known(item)
+			item = item:match("^%S*")
+			if item:sub(1, 13) ~= "netheraddons:" then return true end
+			return env.items[item] or env.nodes[item]
+		end
+		for _, craft in ipairs(env.crafts) do
+			T.ok(craft.type == "fuel" or known(craft.output), craft.output)
+			for _, row in ipairs(type(craft.recipe) == "table" and craft.recipe or { craft.recipe }) do
+				for _, item in ipairs(type(row) == "table" and row or { row }) do
+					T.ok(known(item), "ingrédient inconnu : " .. item)
+				end
+			end
+		end
+	end)
+end)
+
+T.describe("créatures", function()
+	T.it("modèle, peau, sons et butin existent ; elles n'apparaissent que sur le sol du marais, au Nether", function()
+		local env, count = T.env(), 0
+		local function has(path) local f = io.open(T.root .. path) if f then f:close() end return f end
+		for name, def in pairs(env.mobs) do
+			count = count + 1
+			T.ok(has("/models/" .. def.mesh), def.mesh)
+			T.ok(has("/textures/" .. def.textures[1][1]), def.textures[1][1])
+			for key, sound in pairs(def.sounds) do
+				if key ~= "distance" then T.ok(has("/sounds/" .. sound .. ".ogg"), sound) end
+			end
+			for _, drop in ipairs(def.drops) do T.ok(env.items[drop.name] or env.nodes[drop.name], drop.name) end
+			local spawn = T.ok(env.spawns[name], name)
+			for _, node in ipairs(spawn.nodes) do T.ok(env.nodes[node], node) end
+			T.eq(spawn.min_height, -10000)
+			T.eq(spawn.max_height, -5000)
+		end
+		T.eq(count, 4)
+	end)
+	T.it("chaque son joué par le code existe", function()
+		local p = io.popen([[grep -rhoE 'sound_play."netheraddons_[a-z_]+"' "]] .. T.root .. [[/src"]])
+		local count = 0
+		for line in p:lines() do
+			local name = line:match('"(.-)"')
+			local f = io.open(T.root .. "/sounds/" .. name .. ".ogg")
+			T.ok(f, "son absent : " .. name)
+			f:close()
+			count = count + 1
+		end
+		p:close()
+		T.ok(count > 15, count .. " sons seulement")
 	end)
 end)
 

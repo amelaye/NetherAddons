@@ -28,7 +28,7 @@ end
 function T.env(opts)
 	opts = opts or {}
 	local env = { settings = opts.settings or {}, storage = opts.storage or {}, logs = {}, commands = {}, players = {},
-		nodes = {} }
+		nodes = {}, items = {}, crafts = {}, mobs = {}, spawns = {}, stairs = {} }
 	string.trim = function(s) return (s:gsub("^%s*(.-)%s*$", "%1")) end -- luacheck: ignore
 	core = {
 		settings = { get = function(_, k) return env.settings[k] end },
@@ -61,10 +61,35 @@ function T.env(opts)
 			return pos and { get_pos = function() return pos end }
 		end,
 		log = function(level, text) env.logs[#env.logs + 1] = level .. ": " .. (text or "") end,
+		override_item = function(name, def)
+			for k, v in pairs(T.ok(env.nodes[name], "bloc inconnu : " .. name)) do
+				if def[k] == nil then def[k] = v end
+			end
+			env.nodes[name] = def
+		end,
+		register_craftitem = function(name, def) env.items[name] = def end,
+		register_tool = function(name, def) env.items[name] = def end,
+		register_craft = function(def) env.crafts[#env.crafts + 1] = def end,
+		global_exists = function(name) return rawget(_G, name) ~= nil end,
+		registered_nodes = env.nodes, registered_items = env.items,
+	}
+	-- tout le reste (minuteurs, ABM, rappels...) est accepté sans rien faire : « make itest » s'en charge
+	setmetatable(core, { __index = function(_, key)
+		if key:find("^register_") then return function() end end
+	end })
+	mobs = {
+		register_mob = function(_, name, def) env.mobs[name] = def end,
+		spawn = function(_, def) env.spawns[def.name] = def end,
+		register_egg = function() end, register_arrow = function() end,
+	}
+	stairs = {
+		register_stair_and_slab = function(name) env.stairs[name] = true end,
+		register_slab = function(name) env.stairs[name] = true end,
 	}
 	nether = {
 		NETHER_REALM_ENABLED = opts.realm ~= false, useBiomes = true,
-		mapgen = { decorate_dungeons = function() end },
+		mapgen = { decorate_dungeons = function() end, TCAVE = 0.6, get_mapgenblend_adjustments = function() return 0 end,
+			get_cave_perlin_at = opts.cave or function() return 0 end },
 		DEPTH_CEILING = opts.ceiling or -5000, DEPTH_FLOOR = opts.floor or -10000 }
 	table.copy = function(t) -- luacheck: ignore
 		local c = {}

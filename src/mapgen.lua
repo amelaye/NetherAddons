@@ -23,8 +23,17 @@ local LOOK_UP = 3 -- couches regardées au-dessus du chunk pour savoir si l'on e
 local LAMP_CELL = 8 -- un amas de lampes au plus par cube de cette taille
 local LAMP_REACH = 2 -- rayon maximal d'un amas
 
-return function(regions, palette, lakes)
-	local stats = { chunks = 0, painted = 0, time_us = 0 }
+-- extras : { terraces, details = { [biome] = fonction }, structures } ; voir les fichiers du même nom
+return function(regions, palette, lakes, extras)
+	local stats = { chunks = 0, painted = 0, time_us = 0, parts = {} }
+	-- Temps par étape, pour savoir où il passe (tools/apercu.sh l'affiche)
+	local clock
+	local function lap(part)
+		local now = core.get_us_time()
+		stats.parts[part] = (stats.parts[part] or 0) + now - clock
+		clock = now
+	end
+	local terraces, structures = extras.terraces, extras.structures
 	local c_air, c_rack = core.get_content_id("air"), core.get_content_id("nether:rack")
 
 	-- Palette traduite en numéros de blocs. mine : tous les blocs que nous posons, donc que nous pouvons remplacer.
@@ -40,12 +49,14 @@ return function(regions, palette, lakes)
 			return id
 		end
 		local q = { rock = own(p.rock), floor = own(p.floor), floor2 = own(p.floor2), depth = p.depth, roof = own(p.roof),
-			shore = own(p.shore), layers = {}, liquid = {} }
+			shore = own(p.shore), layers = {}, liquid = {},
+			details = extras.details[biome] and true or nil }
 		for i, layer in ipairs(p.layers) do
 			q.layers[i] = { own(layer.node), code[layer.by], layer.period or layer.at or layer.above or layer.chance,
 				layer.thickness, 20 + i }
 		end
 		for _, name in ipairs(p.lakes and p.lakes.liquids or {}) do q.liquid[name] = core.get_content_id(name) end
+		if p.terraces then q.spring = core.get_content_id(p.terraces.liquid) end
 		paint[biome] = q
 		mine[light.id] = true
 	end
@@ -98,6 +109,8 @@ return function(regions, palette, lakes)
 	-- Biomes de chaque colonne : jusqu'à trois tranches (une par étage) de six valeurs, rangées à plat et réutilisées
 	-- d'un chunk à l'autre. En créer 6 400 petites tables à chaque fois coûterait plus que tout le reste.
 	local columns, counts = {}, {}
+	-- Sols et plafonds rencontrés, pour les petits décors : x, y, z à la suite
+	local floors, roofs = {}, {}
 	local SLICE, COLUMN = 5, 15
 
 	-- Au milieu d'une région, tout un carré de colonnes a le même biome : on ne le calcule qu'une fois.
@@ -164,7 +177,12 @@ return function(regions, palette, lakes)
 	local function paint_chunk(data, area, minp, maxp)
 		local y0, y1 = max(minp.y, floor(regions.bottom)), min(maxp.y, floor(regions.top))
 		if y0 > y1 then return end
-		if not read_columns(minp, maxp, y0, y1) then return end
+		clock = core.get_us_time()
+		local sites = structures.list({ x = minp.x, y = y0, z = minp.z }, { x = maxp.x, y = y1, z = maxp.z })
+		lap("sites")
+		local useful = read_columns(minp, maxp, y0, y1)
+		lap("colonnes")
+		if not useful and #sites == 0 then return end
 
 		local width, ystride = maxp.x - minp.x + 1, area.ystride
 		local size = { x = width, y = maxp.y - minp.y + 1, z = width }
@@ -181,7 +199,8 @@ return function(regions, palette, lakes)
 			limit_above[k] = nether.mapgen.TCAVE + nether.mapgen.get_mapgenblend_adjustments(y1 + k)
 		end
 
-		local ci = 0
+		lap("bruits")
+		local ci, floor_count, roof_count = 0, 0, 0
 		for z = minp.z, maxp.z do
 			for x = minp.x, maxp.x do
 				local dx, dz = x - minp.x, z - minp.z
@@ -196,6 +215,7 @@ return function(regions, palette, lakes)
 				local zi_base = floor(dz / 2) * half * half_height + floor(dx / 2) + 1
 				local vi = area:index(x, y1, z)
 				local roof -- peau du plafond à poser si le bloc suivant, en descendant, est du vide
+				local hang -- vrai si le bloc du dessus est à nous, dans un biome qui a des décors
 				for n = 0, counts[ci + 1] - 1 do
 					local k = ci * COLUMN + n * SLICE
 					local own, other, share = columns[k + 3], columns[k + 4], columns[k + 5]
@@ -213,9 +233,14 @@ return function(regions, palette, lakes)
 							depth = depth + 1
 							local p = own
 							if share > 0 and dice(x, y, z, 1) < share then p = other end
-							roof = nil
+							roof, hang = nil, nil
 							if p then
 								local block = p.rock
+								hang = p.details
+								if depth == 1 and hang then
+									floors[floor_count + 1], floors[floor_count + 2], floors[floor_count + 3] = x, y, z
+									floor_count = floor_count + 3
+								end
 								if depth <= p.depth then
 									block = patch > 0.42 and p.floor2 or p.floor
 								else
@@ -243,9 +268,13 @@ return function(regions, palette, lakes)
 							end
 						elseif id == c_air then
 							if roof then data[vi + ystride] = roof end
-							depth, roof = 0, nil
+							if hang and y < y1 then
+								roofs[roof_count + 1], roofs[roof_count + 2], roofs[roof_count + 3] = x, y + 1, z
+								roof_count = roof_count + 3
+							end
+							depth, roof, hang = 0, nil, nil
 						else
-							depth, roof = SOLID, nil
+							depth, roof, hang = SOLID, nil, nil
 						end
 						vi = vi - ystride
 					end
@@ -253,10 +282,29 @@ return function(regions, palette, lakes)
 				ci = ci + 1
 			end
 		end
-		for _, l in ipairs(lakes.list({ x = minp.x, y = y0, z = minp.z }, { x = maxp.x, y = y1, z = maxp.z })) do
+		local low, high = { x = minp.x, y = y0, z = minp.z }, { x = maxp.x, y = y1, z = maxp.z }
+		lap("peinture")
+		for _, l in ipairs(lakes.list(low, high)) do
 			lakes.dig(l, paint[l.biome], mine, c_air, data, area, minp, maxp, y0, y1)
 		end
+		lap("lacs")
+		for _, t in ipairs(terraces.list(low, high)) do
+			terraces.dig(t, paint[t.biome], mine, c_air, data, area, minp, maxp, y0, y1)
+		end
+		lap("terrasses")
 		add_lamps(data, area, minp.x, y0, minp.z, maxp.x, y1, maxp.z)
+		lap("lampes")
+		if floor_count + roof_count > 0 then
+			for _, details in pairs(extras.details) do -- chacun ne reconnaît que ses propres sols : l'ordre n'importe pas
+				details(data, area, dice, floors, floor_count, roofs, roof_count, low, high)
+			end
+		end
+		lap("decors")
+		if #sites > 0 then
+			local vm = core.get_mapgen_object("voxelmanip")
+			for _, site in ipairs(sites) do structures.place(site, data, vm, area, low, high) end
+		end
+		lap("structures")
 		stats.painted = stats.painted + 1
 	end
 
@@ -283,12 +331,13 @@ return function(regions, palette, lakes)
 		end
 	end)
 
-	-- Portails : nether devine le sol avec son bruit, sans connaître nos lacs. S'il en vise un, on cherche plus bas.
+	-- Portails : nether devine le sol avec son bruit, sans connaître nos lacs, nos vasques ni nos lieux. S'il en vise
+	-- un, on cherche plus bas. Geysers et gaz, eux, s'effacent près d'un portail (src/biomes/sulfur/).
 	local find_ground = nether.find_nether_ground_y
 	nether.find_nether_ground_y = function(x, z, start_y, player_name, ...)
 		local y = find_ground(x, z, start_y, player_name, ...)
 		for _ = 1, 12 do
-			if not lakes.covers(x, y, z) then return y end
+			if not (lakes.covers(x, y, z) or terraces.covers(x, y, z) or structures.covers(x, y, z)) then return y end
 			y = find_ground(x, z, y - 24, player_name, ...)
 		end
 		return y

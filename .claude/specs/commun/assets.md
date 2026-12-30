@@ -27,7 +27,8 @@
 ## Règles
 - Modèles en `.b3d` ou `.gltf`, animations au minimum : repos, marche, attaque, mort. Pour un boss, une animation d'annonce par attaque forte.
 - **Décision :** première version avec des modèles simples en blocs articulés, remplacés ensuite sans changer le code.
-- Plans construits en jeu dans un monde créatif, exportés en `.mts`, avec leurs connecteurs marqués par des blocs repères.
+- Petits lieux : plans écrits en Lua (`src/structures/`), vérifiés avec `make apercu`. Pour les salles des grands sites, un export `.mts` depuis un monde créatif reste possible.
 - Chaque fichier a sa source et sa licence dans `LICENSES.md`. Licences libres uniquement. Rien de Mojang, YUNG's ou When Dungeons Arise.
+- Créatures : `tools/make_models.py` fabrique modèles, animations et peaux ; `tools/make_sounds.py` (`make sons`) synthétise les sons.
 - Sons mono pour ce qui a une position, `.ogg`, sans pics agressifs.
 - Les images de `.claude/specs/references/` servent d'intention : ne pas les recopier ni les livrer avec le mod, leur licence est inconnue.

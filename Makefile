@@ -1,18 +1,23 @@
 # Nether Addons — commandes de développement
-.PHONY: apercu textures textures-check help check lint test itest deps carte server-start server-stop server-restart server-logs
+.PHONY: apercu sons textures textures-check help check lint test itest deps carte server-start server-stop server-restart server-logs
 
 help:            ## liste des commandes
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*## /	/'
 check: lint textures-check test ## sans moteur : analyse et tests simulés
 lint:            ## luacheck
 	@luacheck --no-color -q init.lua src tests/*.lua tests/integration tools
-textures:        ## redessine textures/ et une planche dans .run/
+textures:        ## refait textures/, models/ et une planche dans .run/
 	@mkdir -p .run && python3 -I tools/make_textures.py --sheet
-textures-check:  ## textures à jour
+	@python3 -I tools/make_models.py
+textures-check:  ## textures et modèles à jour
 	@python3 -I tools/make_textures.py --check
+	@python3 -I tools/make_models.py --check
+sons:            ## refabrique sounds/ (installe numpy et soundfile dans .run/venv)
+	@[ -x .run/venv/bin/python ] || { python3 -m venv .run/venv && .run/venv/bin/pip -q install numpy soundfile; }
+	@.run/venv/bin/python -I tools/make_sounds.py
 test:            ## tests simulés ; un seul fichier : luajit tests/run.lua regions
 	@luajit tests/run.lua
-itest:           ## vrai serveur Luanti, monde jetable, sans puis avec Technic
+itest:           ## vrais serveurs Luanti, mondes jetables ; et un vrai joueur, sans fenêtre
 	@./tests/integration/run.sh
 deps:            ## copie moteur, jeu et mods dans .deps/
 	@./tools/fetch_deps.sh

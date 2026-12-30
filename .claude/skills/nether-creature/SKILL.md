@@ -25,6 +25,10 @@ Joueur : 20 PV. Épée en diamant : 8 dégâts / 0,7 s, soit 11,4 PV/s. Temps mi
 - Les pas du joueur ne sont pas audibles par `on_sound`, qui ne voit que les sons joués par le serveur. Pour une créature sensible au mouvement, lire la vitesse et la touche accroupi.
 - Rendre le coûteux rare : recherche de blocs ou de joueurs au plus une fois par seconde.
 
+- Gravité : un joueur tombe à 2 × 9,81, une créature à 10. Pour l'envoyer en l'air, `geysers.toss(joueur, blocs)`.
+- `mobs_redo` tourne une créature neuve au hasard, en douceur : fixer aussi `target_yaw` et `delay`.
+- Modèle et peau : une recette dans `tools/make_models.py`, puis `NA_ONLY=creatures sh tools/apercu.sh`.
+
 ## Boss
 - L'état du combat vit dans l'**autel**. Avec `remove_far_mobs`, un `monster` non apprivoisé n'est pas sauvegardé et peut disparaître : ce n'est pas une victoire. Seul `on_die` en est une.
 - Phases décrites en table et jouées par le moteur commun, pas de code spécial par boss s'il est évitable.

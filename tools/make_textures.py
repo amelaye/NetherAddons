@@ -15,7 +15,8 @@ N, FRAMES = 16, 8
 
 
 def rgb(h):
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    """« RRVVBB » ou « RRVVBBAA » ; un vide (None) est transparent."""
+    return (0, 0, 0, 0) if h is None else tuple(int(h[i:i + 2], 16) for i in range(0, len(h), 2))
 
 
 class Tex:
@@ -232,8 +233,260 @@ def liquid(n, pal):
     return rows
 
 
+def brick(n, pal, high=4, wide=8):
+    """Briques (0 joint, 1 à 4 matière) : chaque brique a sa teinte, comme un mur Minecraft."""
+    t = Tex(n, pal).blotch([2, 5, 4], 6, 6, 0.4)
+    tones = {}
+
+    def fn(x, y, c):
+        row = y // high
+        col = ((x + (wide // 2 if row % 2 else 0)) % N) // wide
+        if y % high == high - 1 or (x + (wide // 2 if row % 2 else 0)) % wide == wide - 1:
+            return 0
+        lift = tones.setdefault((row, col), t.r.choice([0, 0, 1]))
+        return 1 + min(3, c + lift)
+    return t.draw(fn)
+
+
+def polished(n, pal):
+    """Bloc poli : matière calme, un liseré un ton plus clair en haut et à gauche, plus sombre en bas et à droite."""
+    t = Tex(n, pal).blotch([2, 6, 2], 4, 4, 0.3).draw(lambda x, y, c: c + 1)
+    return t.draw(lambda x, y, c: 0 if x == 15 or y == 15 else 4 if x == 0 or y == 0 else None)
+
+
+def planks(n, pal):
+    t = Tex(n, pal).blotch([3, 5, 3], 3, 14, 0.15).draw(lambda x, y, c: c + 1)
+    return t.draw(lambda x, y, c: 0 if y % 4 == 3 or (x == (3 if y // 4 % 2 else 11)) else None)
+
+
+def mosaic(n, pal):
+    """Tesselles de trois pixels, chacune d'une teinte, sur un joint (0)."""
+    t = Tex(n, pal)
+    tones = [t.r.choice([1, 2, 2, 3]) for _ in range(16)]
+    return t.draw(lambda x, y, c: 0 if x % 4 == 3 or y % 4 == 3 else tones[y // 4 * 4 + x // 4])
+
+
+def seal(n, pal):
+    """Dalle scellée : un soleil à huit rayons gravé dans le travertin."""
+    t = polished(n, pal)
+
+    def fn(x, y, c):
+        dx, dy = abs(x - 7.5), abs(y - 7.5)
+        r = math.hypot(dx, dy)
+        return 5 if r < 2.2 or 3.4 < r < 6.4 and (dx < 1 or dy < 1 or abs(dx - dy) < 0.9) else None
+    return t.draw(fn)
+
+
+def canvas(n, pal):
+    """Toile à rayures délavées."""
+    t = Tex(n, pal).blotch([1, 1], 7, 7, 0.6)
+    return t.draw(lambda x, y, c: c + (2 if x // 4 % 2 else 0))
+
+
+def rings(n, pal):
+    """Bois de bout : cernes carrés."""
+    t = Tex(n, pal).blotch([1, 1], 5, 5, 0.5)
+    return t.draw(lambda x, y, c: 0 if max(abs(x - 7.5), abs(y - 7.5)) > 7
+                  else 1 + (int(max(abs(x - 7.5), abs(y - 7.5))) // 2 + c // 2 * 0) % 2 * 2 + (c and 0))
+
+
+def art(pal, *rows):
+    """Dessin pixel par pixel : un chiffre par teinte, un point pour le vide."""
+    t = Tex("art", [None] + pal)
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            t.px[y * N + x] = 0 if c in ". " else int(c, 16) + 1
+    return t
+
+
+def blades(n, pal, count, low, high, lean=0.25):
+    """Touffe d'herbe : des brins d'un pixel, plus clairs vers la pointe."""
+    t = Tex(n, [None] + pal)
+    for b in range(count):
+        x, h = 1.5 + 13 * (b + t.r.random()) / count, t.r.randint(low, high)
+        slope = (t.r.random() - 0.5) * 2 * lean
+        for i in range(h):
+            px = int(x + slope * i)
+            if 0 <= px < N:
+                t.px[(N - 1 - i) * N + px] = 1 + min(len(pal) - 1, int(len(pal) * i / h))
+    return t
+
+
+def reed(n, pal, tip):
+    """Trois tiges creuses ; la pointe porte un épi sombre."""
+    t = Tex(n, [None] + pal)
+    for x, top in ((3, 5), (7, 1), (12, 7)):
+        for y in range(top if tip else 0, N):
+            t.px[y * N + x], t.px[y * N + x + 1] = 3, 2
+            if (y + x) % 7 == 0:
+                t.px[y * N + x] = t.px[y * N + x + 1] = 1
+        if tip:
+            for y in range(top, top + 5):
+                t.px[y * N + x], t.px[y * N + x + 1] = 4, 5
+    return t
+
+
+def beard(n, pal, tip):
+    t = Tex(n, [None] + pal)
+    for x in range(2, 14):
+        if t.r.random() < 0.72:
+            end = t.r.randint(5, 14) if tip else N
+            tone = t.r.randint(1, len(pal))
+            for y in range(end):
+                if t.r.random() < 0.9:
+                    t.px[y * N + x] = tone if y < end - 2 or not tip else len(pal)
+    return t
+
+
+def lily(n, pal, sunk):
+    """Feuille ronde fendue, nervures claires."""
+    t = Tex(n, [None] + pal).blotch([1, 1], 5, 5, 0.4)
+
+    def fn(x, y, c):
+        dx, dy = x - 7.5, y - 7.5
+        r = math.hypot(dx, dy)
+        if r > 7.6 or (abs(dy) < 0.9 and dx > 1.5):
+            return 0
+        if r > 6.4:
+            return 1
+        return 4 if abs(abs(dx) - abs(dy)) < 0.6 and r > 2 else 2 + c
+    return t.draw(fn)
+
+
+def gas(n, pal):
+    """Volutes translucides : trois opacités voisines, sans bord net."""
+    t = Tex(n, pal)
+    return t.spread(t.even(t.noise(4, 4), 4), [3, 4, 3])
+
+
+def vent(n, pal, hot):
+    """Bouche de geyser : couronne claire, gorge sombre ou brûlante."""
+    t = beds(n, pal[:4], 6)
+    t.pal = [rgb(c) for c in pal]
+
+    def fn(x, y, c):
+        r = max(abs(x - 7.5), abs(y - 7.5)) + 0.45 * min(abs(x - 7.5), abs(y - 7.5))
+        return 5 if r < 3.4 else 4 if r < 5 else 3 if r < 6.2 else None
+    return t.draw(fn)
+
+
+def puff(n, pal, size=6.4):
+    """Bouffée ronde et irrégulière, pour les particules."""
+    t = Tex(n, [None] + pal)
+    f = t.noise(5, 5)
+
+    def fn(x, y, c):
+        r = math.hypot(x - 7.5, y - 7.5) + 3.2 * (f[y * N + x] - 0.5)
+        return 0 if r > size else 1 + min(len(pal) - 1, int(len(pal) * (1 - r / size)))
+    return t.draw(fn)
+
+
+def torch(n, pal, still=False):
+    """Même plan que la torche de minetest_game (manche en 7 à 8, flamme au-dessus), flamme bleue animée."""
+    rows = []
+    for f in range(1 if still else FRAMES * 2):
+        t = Tex(n + str(f), [None] + pal)
+        for y in range(6, N):
+            t.px[y * N + 7], t.px[y * N + 8] = 1 + (y % 3 == 0), 2
+        for y in range(6, 8):
+            t.px[y * N + 7] = t.px[y * N + 8] = 6
+        for y in range(2 + t.r.randint(0, 1), 6):
+            for x in range(6, 10):
+                if (x in (7, 8) or t.r.random() < 0.55) and (y > 2 or x in (7, 8)):
+                    t.px[y * N + x] = 5 if x in (7, 8) and y > 3 else t.r.choice([3, 4])
+        rows += t.rows()
+    return rows
+
+
 T = {
-    # Marais
+    # Marais : blocs taillés, flore, geysers, gaz
+    "mineral_water": lambda n: liquid(n, ["7CC4B8", "88CEC2", "94D8CC", "B2E6DC"]),
+    "sulfur_rock_polished": lambda n: polished(n, ["927728", "AA8F38", "B4993F", "BEA348", "CDB45A"]),
+    "sulfur_brick": lambda n: brick(n, ["86702A", "A88E3A", "B49A40", "C0A64A", "CDB45A"]),
+    "travertine_polished": lambda n: polished(n, ["B8A67C", "D0C098", "D8C9A3", "E0D3B0", "ECE3C8"]),
+    "travertine_brick": lambda n: brick(n, ["B09E74", "CCBC94", "D6C7A0", "E0D3B0", "E8DEC0"]),
+    "vermilion_brick": lambda n: brick(n, ["6A2C20", "8A3E2C", "984A34", "A6563E", "B46848"]),
+    "petrified_log": lambda n: strands(n, ["5A5040", "6C6150", "7C705C", "8E816A"]),
+    "petrified_log_top": lambda n: rings(n, ["5A5040", "7C705C", "85785F", "9A8C70", "A89A7C"]),
+    "petrified_planks": lambda n: planks(n, ["5E5340", "80725A", "8C7E64", "988A6E"]),
+    "lampion_stem": lambda n: strands(n, ["B89A5E", "C8AC70", "D6BC82", "E4CE9A"]),
+    "lampion_cap": lambda n: glowing(n, ["C4702A", "D07E30", "DE9238", "EEAE4C", "FACC6C", "FFE8A8"], 0.42, 5),
+    "sulfur_shard": lambda n: Tex(n, ["D4AE26", "E8C63C", "F4D860", "FFF0A0"]).blotch([2, 4, 4, 2], 8, 3, 0.2),
+    "cured_acid": lambda n: Tex(n, ["C8B450", "D6C466", "E2D27C", "F0E6A8"]).shards(12, [1, 2, 0, 3]),
+    "limescale": lambda n: Tex(n, ["CFC9B4", "DAD5C2", "E4E0D0", "EEEBDF"]).blotch([2, 4, 4, 2], 4, 4, 0.4),
+    "amber_grass": lambda n: blades(n, ["7A6424", "9C8230", "C0A03C", "DCBE58"], 11, 5, 12),
+    "lampion_mushroom": lambda n: art(["C8AC70", "E4CE9A", "D07E30", "EEAE4C", "FFE8A8"],
+                                      *["................"] * 6, "......222.......", ".....23332......", "....2343332.....",
+                                      "....3332343.222.", "....2.1.2..23332", "......01...34332", "......01...2.1.2",
+                                      "......01.....01.", "......01.....01.", "......01.....01."),
+    "hollow_reed": lambda n: reed(n, ["6E6426", "8E8234", "AEA048"], False),
+    "hollow_reed_tip": lambda n: reed(n, ["6E6426", "8E8234", "AEA048", "7E3E26", "96502E"], True),
+    "sulfur_beard": lambda n: beard(n, ["A88C2C", "C2A438", "DABE50"], False),
+    "sulfur_beard_tip": lambda n: beard(n, ["A88C2C", "C2A438", "DABE50"], True),
+    "sulfur_lily": lambda n: lily(n, ["6E7A2A", "8A9634", "98A43E", "C2C45E"], False),
+    "sulfur_lily_sunk": lambda n: lily(n, ["6E7A2A70", "8A963470", "98A43E70", "C2C45E70"], True),
+    "sulfur_gas": lambda n: gas(n, ["C8B83C48", "D4C44A58", "DED05A68"]),
+    "gas_vent": lambda n: soil(n, ["A8902A", "C6AC36", "D8C04A", "E8D26A"]).dots(0, 9, 2),
+    "geyser_vent": lambda n: vent(n, ["C2B086", "D0C098", "DCCEAA", "E8DEC0", "8A7444", "3C3222"], False),
+    "geyser_vent_boiling": lambda n: vent(n, ["C2B086", "D0C098", "DCCEAA", "E8DEC0", "C89A3C", "F4E6B0"], True),
+    # Petites structures
+    "mosaic_azure": lambda n: mosaic(n, ["C8BC98", "3F8FA0", "56A8B4", "7CC4C8"]),
+    "mosaic_ochre": lambda n: mosaic(n, ["C8BC98", "B0702A", "C88838", "DCA450"]),
+    "mosaic_rose": lambda n: mosaic(n, ["C8BC98", "B05A66", "C6727A", "DA9094"]),
+    "mosaic_violet": lambda n: mosaic(n, ["C8BC98", "5E4A8C", "74609E", "9480B8"]),
+    "mosaic_white": lambda n: mosaic(n, ["B8AC88", "DCD4BC", "E8E2CE", "F2EEE0"]),
+    "bath_ochre": lambda n: liquid(n, ["C07E34", "C88A3E", "D0964A", "DEB06C"]),
+    "bath_rose": lambda n: liquid(n, ["CC7E86", "D48A90", "DC989C", "EAB4B4"]),
+    "bath_violet": lambda n: liquid(n, ["7E62A8", "8A6EB2", "967CBC", "B09ACE"]),
+    "bath_murky": lambda n: liquid(n, ["5E5444", "685E4C", "726854", "847A64"]),
+    "valve": lambda n: Tex(n, ["6E5224", "8A6A30", "A6823E", "C09C52"]).blotch([2, 4, 4, 1.5], 5, 5, 0.3),
+    "travertine_seal": lambda n: seal(n, ["A8966C", "C2B086", "CCBC94", "D4C6A0", "E8DEC0", "8A6A30"]),
+    "singing_stalactite": lambda n: strands(n, ["D8C48C", "E6D49C", "F2E4B4", "FCF4D2"]),
+    "canvas": lambda n: canvas(n, ["8E3A2A", "9A4632", "C8A862", "D4B672"]),
+    "notebook": lambda n: Tex(n, ["DCCFA8", "E8DDBC", "6A5A40", "8A5A34"]).blotch([1, 1], 5, 5, 0.6).draw(
+        lambda x, y, c: 3 if x in (7, 8) or x in (0, 15) or y < 4 or y > 11 else 2 if y % 2 and x % 7 and y < 11 else None),
+    "notebook_side": lambda n: Tex(n, ["7A4E2C", "8A5A34"]).blotch([1, 1], 5, 5, 0.6),
+    # Particules et voile du gaz
+    "steam": lambda n: puff(n, ["FFFFFF50", "FFFFFF88", "FFFFFFB0"]),
+    "smoke": lambda n: puff(n, ["B8AE7C50", "C8BE8C80", "D6CEA0A0"], 7.4),
+    "fire_puff": lambda n: puff(n, ["E0702890", "F09A30D0", "FCC850F0", "FFF0B0FF"]),
+    "bubble": lambda n: puff(n, ["B0942CB0", "D8BC46E0", "FFF4C0FF"], 4),
+    "spark": lambda n: puff(n, ["F09A30FF", "FFF0B0FF"], 2.6),
+    "gas_overlay": lambda n: Tex(n, ["B4A82C58", "BCB03470", "A89C2888"]).blotch([3, 4, 3], 3, 3, 0.1),
+    # Objets
+    "sulfur_crystal": lambda n: art(["B8921A", "D4AE26", "E8C63C", "F8E078", "FFF2B4"],
+                                    "................", "................", ".......33.......", "......3432......",
+                                    "......3421......", ".....34321......", ".....34321.33...", "..33.343213421..",
+                                    ".342.343213421..", ".343.34321342110", ".3432343213421..", ".0321333213421..",
+                                    "..032133213210..", "...0221122110...", ".....000000.....", "................"),
+    "antiacid_mucus": lambda n: art(["5E7F6E", "7FA590", "9CC4AC", "BFE0CB", "E6F6EA"],
+                                    "................", "................", "................", "......2222......",
+                                    "....22333322....", "...2333333332...", "..233443333332..", "..234443333332..",
+                                    ".2333443333333..", ".2333333333332..", ".1233333333321..", "..12233333221.1.",
+                                    "..112222222110..", "....11.111..1...", "....1...1.......", "................"),
+    "steam_bladder": lambda n: art(["7A5030", "9A6A40", "B88450", "D4A46C", "ECCB98"],
+                                   "................", ".......00.......", ".......01.......", "......0110......",
+                                   ".......12.......", ".....112211.....", "....12333321....", "...1234433321...",
+                                   "...1344333321...", "..123443333321..", "..123333333221..", "..122333332221..",
+                                   "...1222222211...", "....11222110....", "......0000......", "................"),
+    "gas_vial": lambda n: art(["6E7C80", "A9BCC0", "DCE9EA", "A89C28", "CABE3C", "E8DE78"],
+                              "................", "......0000......", "......0110......", ".......11.......",
+                              "......1..1......", "......1..1......", ".....1....1.....", "....1..34..1....",
+                              "....1.3454.1....", "...1.344543.1...", "...1.3444431.1..", "...12344544321..",
+                              "...1.33443331...", "....11333311....", "......1111......", "................"),
+    "smoke_charge": lambda n: art(["4A443A", "645C4E", "7E7462", "C2A438", "E8D26A", "F09A30"],
+                                  "................", "...........5....", "..........4.....", ".........1......",
+                                  "........1.......", "......0110......", ".....122221.....", "....12222221....",
+                                  "...1333333331...", "...1222222221...", "...1222222211...", "...1333333331...",
+                                  "....11222110....", ".....011110.....", "......0000......", "................"),
+    "boots_waxed": lambda n: art(["4E3A24", "6C5232", "8A6C44", "9CC4AC", "D6EEDC"],
+                                 "................", "................", "..1221....1221..", "..1221....1221..",
+                                 "..1221....1221..", "..1221....1221..", "..1222....2221..", "..1222....2221..",
+                                 ".11222....22211.", "112222....222211", "122222....222221", "333333....333333",
+                                 "343443....344343", "3.33.3....33.3.3", "..3........3....", "................"),
+    "blue_torch": lambda n: torch(n, ["5A4A30", "7A6644", "3A6AD8", "5C9CF4", "BFE4FF", "E8C63C"]),
+    "blue_torch_item": lambda n: torch(n, ["5A4A30", "7A6644", "3A6AD8", "5C9CF4", "BFE4FF", "E8C63C"], True),
+    # Marais : terrain
     "sulfur_rock": lambda n: stone(n, ["9A7F2E", "AE923A", "BDA246", "CDB45A"]),
     "sulfur_mud": lambda n: soil(n, ["5C4F22", "6A5C2A", "766832", "85763C"]),
     "vermilion_rock": lambda n: beds(n, ["7E3626", "91432F", "A05038", "B06246"]),
@@ -294,13 +547,22 @@ T = {
 }
 
 
+def full(rows):
+    """Une image est RVB, ou RVBA dès qu'un pixel est translucide."""
+    if any(len(p) == 4 for row in rows for p in row):
+        return [[p if len(p) == 4 else p + (255,) for p in row] for row in rows]
+    return rows
+
+
 def png(path, rows):
+    rows = full(rows)
+    kind_of = 6 if len(rows[0][0]) == 4 else 2
     raw = b"".join(b"\0" + bytes(v for p in row for v in p) for row in rows)
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 2, 0, 0, 0))
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, kind_of, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
@@ -323,7 +585,7 @@ def main():
         path = os.path.join(ROOT, "textures", "netheraddons_%s.png" % name)
         if "--check" not in sys.argv:
             png(path, rows)
-        elif not os.path.exists(path) or pixels(path) != b"".join(b"\0" + bytes(v for p in r for v in p) for r in rows):
+        elif not os.path.exists(path) or pixels(path) != b"".join(b"\0" + bytes(v for p in r for v in p) for r in full(rows)):
             print("à refaire : " + os.path.relpath(path, ROOT))
             stale = 1
     if "--sheet" in sys.argv:
@@ -332,10 +594,14 @@ def main():
         for k, img in enumerate(images):
             for y in range(box):
                 for x in range(box):
-                    canvas[k // cols * (box + 8) + y][k % cols * (box + 8) + x] = img[y // zoom % N][x // zoom % N]
+                    p, back = img[y // zoom % N][x // zoom % N], (52, 48, 38)
+                    a = p[3] / 255 if len(p) == 4 else 1
+                    canvas[k // cols * (box + 8) + y][k % cols * (box + 8) + x] = tuple(
+                        round(v * a + b * (1 - a)) for v, b in zip(p, back))
         png(os.path.join(ROOT, ".run", "textures.png"), canvas)
         print(os.path.join(ROOT, ".run", "textures.png"))
     sys.exit(stale)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -6,45 +6,19 @@
 
 local floor, min, max, sqrt = math.floor, math.min, math.max, math.sqrt
 local CELL, CELL_Y = 56, 64 -- au plus un lac par cube de cette taille
+local TRIES = 3 -- endroits essayés dans chaque cube
 local BANK = 10 -- largeur maximale des berges, taillées en pente douce
 local REACH_MAX = 56 -- plus grande distance du centre à la fin d'une berge
 local AROUND = {}
 for i = 0, 7 do AROUND[i + 1] = { math.cos(i * math.pi / 4), math.sin(i * math.pi / 4) } end
 
-return function(regions, palette)
+return function(regions, palette, cave)
 	local M = {}
-	local cave = nether.mapgen
 	local raw, final = {}, {}
+	local is_air, floor_below, height_near = cave.is_air, cave.floor_below, cave.height_near
 
-	local function noise_at(x, y, z) return cave.get_cave_perlin_at({ x = x, y = y, z = z }) end
-	local function is_air(x, y, z) return noise_at(x, y, z) > cave.TCAVE + cave.get_mapgenblend_adjustments(y) end
-
-	-- Premier sol sous y, en au plus `reach` blocs ; nil s'il n'y en a pas
-	local function floor_below(x, y, z, reach)
-		local bottom = y - reach
-		while not is_air(x, y, z) do
-			y = y - 3
-			if y < bottom then return nil end
-		end
-		while is_air(x, y, z) do
-			y = y - 3
-			if y < bottom then return nil end
-		end
-		while not is_air(x, y + 1, z) do y = y + 1 end
-		return y
-	end
-
-	-- Hauteur du sol près d'une altitude connue : un mur compte comme haut, un gouffre comme nil
-	local function height_near(x, y, z)
-		if not is_air(x, y + 6, z) then return y + 6 end
-		return floor_below(x, y + 6, z, 20)
-	end
-
-	local function candidate(gx, gy, gz)
-		local key = gx .. "," .. gy .. "," .. gz
-		if raw[key] ~= nil then return raw[key] end
-		raw[key] = false
-		local salt = 100000 + gy * 16
+	local function attempt(gx, gy, gz, try)
+		local salt = 100000 + (gy * TRIES + try) * 16
 		local function rnd(k) return regions:hash(salt + k, gx, gz) end
 		local x, z = floor((gx + rnd(1)) * CELL), floor((gz + rnd(2)) * CELL)
 		local top = floor((gy + rnd(3)) * CELL_Y)
@@ -70,19 +44,30 @@ return function(regions, palette)
 		local depth = floor(def.depth * (0.6 + 0.4 * rnd(7)) + 0.5)
 		-- Rester loin du manteau (bruit < 0,4) et des limites d'étage
 		for _, d in ipairs(AROUND) do
-			if noise_at(floor(x + d[1] * rx * 1.2), level - depth - 3, floor(z + d[2] * rz * 1.2)) < 0.45 then
+			if not cave.is_safe(floor(x + d[1] * rx * 1.2), level - depth - 3, floor(z + d[2] * rz * 1.2)) then
 				return false
 			end
+			-- le fond et la berge taillée dans la pente
+			if not cave.can_carve(floor(x + d[1] * rx * 0.8), level - 1, floor(z + d[2] * rz * 0.8)) then return false end
+			if not cave.can_carve(floor(x + d[1] * (rx + BANK)), level + 6, floor(z + d[2] * (rz + BANK))) then return false end
 		end
 		for _, y in ipairs({ level - depth - 3, level + 16 }) do
 			local other = regions:locate(x, y, z)
 			if not other or other.stage ~= here.stage then return false end
 		end
-		raw[key] = {
+		return {
 			x = x, z = z, level = level, rx = rx, rz = rz, depth = depth, biome = here.biome, rank = rnd(8),
 			liquid = def.liquids[1 + floor(rnd(0) * #def.liquids)],
 			reach_x = floor(rx * 1.15 + BANK * rx / min(rx, rz)) + 2, reach_z = floor(rz * 1.15 + BANK * rz / min(rx, rz)) + 2,
 		}
+	end
+
+	local function candidate(gx, gy, gz)
+		local key = gx .. "," .. gy .. "," .. gz
+		if raw[key] == nil then
+			raw[key] = false
+			for try = 0, TRIES - 1 do raw[key] = raw[key] or attempt(gx, gy, gz, try) end
+		end
 		return raw[key]
 	end
 
@@ -109,6 +94,13 @@ return function(regions, palette)
 			final[key] = l and not dominated(l, gx, gy, gz) and l or false
 		end
 		return final[key]
+	end
+
+	-- Le lac du cube qui contient un point, s'il plaît à `accept`. Moins cher que M.list pour en chercher un au hasard.
+	function M.pick(x, y, z, accept)
+		local gx, gy, gz = floor(x / CELL), floor(y / CELL_Y), floor(z / CELL)
+		local l = candidate(gx, gy, gz)
+		return l and accept(l) and lake(gx, gy, gz) or nil
 	end
 
 	-- Lacs qui touchent une zone
@@ -144,7 +136,8 @@ return function(regions, palette)
 				local bank = (d - 1) * radius -- distance à la rive, en nœuds : négative dans le lac
 				if bank < BANK then
 					local deep = l.level - max(1, floor(l.depth * (1 - d * d) + 1)) -- premier bloc du fond
-					local islet = d > 0.25 and regions:noise(205, x / 6, z / 6) + 0.4 * regions:noise(206, x / 2.5, z / 2.5) > 0.62
+					local islet = d > 0.25 and d < 1 and regions:noise(205, x / 6, z / 6)
+						+ 0.4 * regions:noise(206, x / 2.5, z / 2.5) > 0.62
 					-- au-dessus de l'eau : dégagé en dôme ; sur la berge : pente d'environ un pour un
 					local ground = d < 1 and l.level + (islet and 1 or 0) or l.level + floor(bank * 0.9)
 					local clear = d < 1 and l.level + 1 + floor(11 * (1 - d * d)) or l.level + BANK

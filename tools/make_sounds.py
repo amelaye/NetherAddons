@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Fabrique les sons (sounds/*.ogg), entièrement par synthèse : aucun enregistrement tiers.
+
+Il faut numpy et soundfile :  make sons   les installe dans .run/venv, à l'écart du système.
+Mono, 22 kHz, pas de pic : chaque son est ramené au niveau donné dans sa recette.
+"""
+import os, sys, zlib
+import numpy as np
+import soundfile as sf
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RATE = 22050
+
+
+class Synth:
+    def __init__(self, name):
+        self.r = np.random.default_rng(zlib.crc32(name.encode()))
+
+    def t(self, seconds):
+        return np.arange(int(seconds * RATE)) / RATE
+
+    def noise(self, seconds, low, high):
+        """Bruit filtré entre deux fréquences, bords doux."""
+        n = int(seconds * RATE)
+        spec = np.fft.rfft(self.r.standard_normal(n))
+        f = np.fft.rfftfreq(n, 1 / RATE)
+        spec *= 1 / (1 + (low / np.maximum(f, 1)) ** 6) / (1 + (f / high) ** 6)
+        out = np.fft.irfft(spec, n)
+        return out / (np.abs(out).max() + 1e-9)
+
+    def tone(self, seconds, freq, harmonics=(1,)):
+        """freq : nombre ou courbe"""
+        f = np.broadcast_to(np.asarray(freq, float), (int(seconds * RATE),))
+        phase = 2 * np.pi * np.cumsum(f) / RATE
+        return sum(a * np.sin((k + 1) * phase) for k, a in enumerate(harmonics))
+
+    def env(self, seconds, attack, release, hold=1.0):
+        t = self.t(seconds)
+        return np.minimum(1, t / attack) * np.minimum(1, np.maximum(0, (seconds - t) / release)) ** hold
+
+    def blob(self, freq, seconds=0.09):
+        """Une bulle : note brève qui monte."""
+        t = self.t(seconds)
+        return self.tone(seconds, freq * (1 + 1.6 * t / seconds)) * np.exp(-t * 34) * np.minimum(1, t / 0.004)
+
+    def scatter(self, seconds, make, count, bias=1.0):
+        """Répand de petits sons dans la durée ; bias > 1 : de plus en plus serrés."""
+        out = np.zeros(int(seconds * RATE))
+        for _ in range(count):
+            s = make()
+            at = int(self.r.random() ** (1 / bias) * max(1, len(out) - len(s)))
+            out[at:at + len(s)] += s[:len(out) - at]
+        return out
+
+
+def geyser_boil(s):
+    b = s.scatter(3, lambda: s.blob(s.r.uniform(110, 420), s.r.uniform(0.05, 0.13)) * s.r.uniform(0.3, 1), 110, 1.8)
+    return b + 0.25 * s.noise(3, 60, 300) * np.linspace(0.2, 1, 3 * RATE), 0.7
+
+
+def geyser_jet(s):
+    d = 2.8
+    body = s.noise(d, 300, 5200) * s.env(d, 0.05, 1.4, 1.4) + 0.8 * s.noise(d, 40, 260) * s.env(d, 0.02, 1.2, 1.2)
+    thump = s.tone(d, 62 * np.exp(-6 * s.t(d)) + 34) * np.exp(-7 * s.t(d))
+    return body + 1.3 * thump, 0.85
+
+
+def hiss(s):
+    return s.noise(1.6, 2400, 7600) * s.env(1.6, 0.12, 1.2, 1.6), 0.5
+
+
+def reed(s):
+    d = 2.2
+    f = 392 * (1 + 0.012 * np.sin(2 * np.pi * 4.5 * s.t(d)) + 0.04 * np.sin(2 * np.pi * 0.4 * s.t(d)))
+    return (0.6 * s.tone(d, f, (1, 0.15)) + 0.5 * s.noise(d, 700, 2600)) * s.env(d, 0.7, 1.1), 0.45
+
+
+def flute(s):
+    """La 440 à hauteur 1 : la Gueule de travertin et l'Orgue jouent en changeant la hauteur."""
+    d = 1.5
+    t = s.t(d)
+    vibrato = 1 + 0.006 * np.sin(2 * np.pi * 5 * t) * np.minimum(1, t / 0.5)
+    chiff = s.noise(d, 900, 4200) * (0.5 * np.exp(-t * 22) + 0.05)
+    return (s.tone(d, 440 * vibrato, (1, 0.34, 0.1, 0.05)) + chiff) * s.env(d, 0.05, 0.9, 1.5), 0.7
+
+
+def croak(s):
+    d = 0.7
+    t = s.t(d)
+    pulse = np.maximum(0, np.sin(2 * np.pi * 27 * t)) ** 3
+    return (s.tone(d, 118 - 22 * t, (1, 0.7, 0.5, 0.35, 0.2)) * pulse + 0.15 * s.noise(d, 200, 1200) * pulse) * s.env(d, 0.05, 0.25), 0.7
+
+
+def inflate(s):
+    d = 1.25
+    t = s.t(d)
+    return (s.tone(d, 90 + 230 * (t / d) ** 2, (1, 0.5, 0.25)) * (0.6 + 0.4 * np.sin(2 * np.pi * (9 + 14 * t) * t))
+            + 0.6 * s.noise(d, 500, 2500) * (t / d)) * s.env(d, 0.15, 0.05), 0.7
+
+
+def wader(s):
+    d = 0.9
+    t = s.t(d)
+    f = 620 - 260 * np.minimum(1, t / 0.5) + 30 * np.sin(2 * np.pi * 21 * t)
+    return (s.tone(d, f, (1, 0.6, 0.45, 0.3, 0.2)) + 0.3 * s.noise(d, 900, 3800)) * s.env(d, 0.03, 0.5), 0.6
+
+
+def whisper(s):
+    d = 1.8
+    t = s.t(d)
+    syllables = 0.35 + 0.65 * np.maximum(0, np.sin(2 * np.pi * 3.1 * t + 1.3 * np.sin(5 * t))) ** 2
+    return (s.noise(d, 900, 2300) + 0.6 * s.noise(d, 2800, 5200)) * syllables * s.env(d, 0.3, 0.8), 0.45
+
+
+def squish(s):
+    d = 0.45
+    t = s.t(d)
+    return s.noise(d, 180, 1100) * np.exp(-t * 11) + s.scatter(d, lambda: s.blob(s.r.uniform(160, 420), 0.06), 9), 0.55
+
+
+def plop(s):
+    d = 0.35
+    return np.pad(s.blob(170, 0.22), (0, int(d * RATE) - int(0.22 * RATE))) + 0.3 * s.noise(d, 300, 1800) * np.exp(-s.t(d) * 26), 0.65
+
+
+def sparks(s):
+    return s.scatter(1.4, lambda: s.noise(0.02, 1500, 8000) * np.exp(-s.t(0.02) * 260) * s.r.uniform(0.3, 1), 60, 1.6), 0.55
+
+
+def valve(s):
+    d = 0.9
+    t = s.t(d)
+    squeak = s.tone(d, 720 + 180 * np.sin(2 * np.pi * 2.3 * t), (1, 0.5, 0.3)) * (0.5 + 0.5 * np.sin(2 * np.pi * 38 * t)) * s.env(d, 0.1, 0.5)
+    return 0.6 * squeak + 0.6 * s.noise(d, 300, 1500) * s.env(d, 0.05, 0.4), 0.5
+
+
+def drain(s):
+    d = 3.2
+    t = s.t(d)
+    gurgle = s.scatter(d, lambda: s.blob(s.r.uniform(80, 260), 0.14), 70)
+    return s.noise(d, 120, 900) * (0.5 + 0.5 * np.sin(2 * np.pi * (3 + 2 * t) * t)) * s.env(d, 0.4, 1) + 0.8 * gurgle, 0.7
+
+
+def seal(s):
+    """Une dalle qui cède : pierre qui racle, puis un coup sourd."""
+    d = 1.8
+    t = s.t(d)
+    grind = s.noise(d, 90, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * t)) * np.where(t < 1.25, np.minimum(1, t / 0.2), np.exp(-(t - 1.25) * 14))
+    hit = np.where(t > 1.25, np.sin(2 * np.pi * 52 * (t - 1.25)) * np.exp(-(t - 1.25) * 9), 0)
+    return 0.7 * grind + 1.2 * hit, 0.8
+
+
+SOUNDS = [geyser_boil, geyser_jet, hiss, reed, flute, croak, inflate, wader, whisper, squish, plop, sparks, valve, drain, seal]
+
+
+def main():
+    os.makedirs(os.path.join(ROOT, "sounds"), exist_ok=True)
+    for make in SOUNDS:
+        name = make.__name__
+        data, level = make(Synth(name))
+        fade = min(len(data) // 2, int(0.01 * RATE))
+        data[-fade:] *= np.linspace(1, 0, fade)
+        data = data / np.abs(data).max() * level
+        path = os.path.join(ROOT, "sounds", "netheraddons_%s.ogg" % name)
+        sf.write(path, data, RATE, format="OGG", subtype="VORBIS")
+        back, rate = sf.read(path)
+        print("%-12s %.1f s  %5d octets  crête %.2f  moyenne %.3f" % (name, len(back) / rate, os.path.getsize(path),
+                                                                 np.abs(back).max(), np.sqrt((back ** 2).mean())))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

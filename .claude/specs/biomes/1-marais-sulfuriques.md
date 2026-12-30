@@ -18,12 +18,12 @@
 | Roche, sol | `sulfur_rock`, `sulfur_mud` (ralentit), lits de `vermilion_rock` et de `travertine`, étendues de `pumice`, plaques de `sulfur_crust`, filons de `sulfur_geode` |
 | Lumière | `bile_lantern`, champignon-lampion ambré |
 | Liquide | `acid_source` : 2 PV/s, lacs de 12 à 30 nœuds, profonds de 1 à 4, berges de travertin et îlots |
-| Flore | Roseaux creux qui sifflent, nénuphars de soufre qui portent 3 s puis coulent, arbres pétrifiés |
-| Relief | Terrasses de travertin en escalier, chaque vasque débordant dans la suivante |
+| Flore | Roseaux creux qui sifflent, nénuphars de soufre qui portent 3 s, coulent 6 s puis remontent, arbres pétrifiés, champignons-lampions géants, herbe ambrée, barbes de soufre au plafond (on y grimpe) |
+| Relief | Terrasses de travertin en escalier : six vasques d'eau minérale (`mineral_water`, tiède, sans danger, rend 1 PV toutes les 4 s), chacune débordant dans la suivante |
 
-**Geysers.** Cycle de 20 à 40 s : la boue bulle 3 s (le signal), puis le jet propulse à environ 12 nœuds. Sans dégâts si on vise bien, 4 PV si on reste dans la vapeur. C'est un danger et un ascenseur.
+**Geysers.** Cycle de 20 à 40 s : la boue bulle 3 s (le signal), puis le jet propulse à environ 12 nœuds. Sans dégâts si on vise bien, 4 PV si on reste dans la vapeur. C'est un danger et un ascenseur. La chute qui suit un envol ne blesse pas (6 s).
 
-**Gaz.** Dans les creux, une nappe provoque des nausées puis 1 PV/s après 5 s. Une flamme la fait exploser (4 PV, aucun bloc détruit).
+**Gaz.** Dans les creux, une nappe provoque des nausées puis 1 PV/s après 5 s. Une flamme la fait exploser (4 PV, aucun bloc détruit) ; à la main, elle crépite 1,5 s avant. La torche à flamme bleue ne l'enflamme pas. L'évent du fond recharge la nappe en 10 minutes et remplit une fiole vide.
 
 **Ressource : soufre cristallisé** (`sulfur_crystal`), en grappes sur les bords des mares et au plafond. Avec Technic, 1 cristal broyé donne 3 `technic:sulfur_dust`.
 
@@ -37,7 +37,9 @@
 | **Échassier borgne**, héron de 4 nœuds sur pattes de roseau | 36 | 7 | N'attaque que ce qui bouge vite. Marcher accroupi suffit | Roseau creux |
 | **Fielleux**, nuée de gaz qui imite votre silhouette | 12 | 2/s | Suit à distance. Une flamme le fait exploser, un geyser le disperse | Fiole de gaz |
 
-Régimes de la Bavombre : `glowstone` → lanterne qui vous suit ; glace → traînée solide sur l'acide pendant 10 s ; obsidienne → carapace, bouclier mobile ; charbon → éternue des braises sur les ennemis.
+Régimes de la Bavombre : `glowstone` → lanterne qui vous suit ; glace → traînée solide sur l'acide pendant 10 s ; obsidienne → carapace, bouclier mobile ; charbon → éternue des braises sur les ennemis. Cinq minutes par repas. À mains nues, elle donne un mucus toutes les 3 minutes.
+
+Précisions de jeu : le Crapeyser brûle devant lui et propulse derrière ou dessus ; une tape le déclenche. L'Échassier ne voit rien dans son dos et dresse le cou 0,65 s avant de frapper. Le Fielleux garde six blocs de distance et n'enveloppe que celui qui s'arrête quatre secondes.
 
 ## Grand site : L'Alambic Noyé
 Place trouvée 85 %, tirage 50 %, ~18 sites attendus. Méthode et définitions dans [les règles de structures](../commun/structures.md).
@@ -94,10 +96,10 @@ Une immense limace nacrée portant sur le dos un alambic de verre. La couleur du
 
 | Structure | L'idée |
 |---|---|
-| Bains de l'Oubli | Thermes aux vasques colorées ; mélanger deux bassins révèle une mosaïque |
+| Bains de l'Oubli | Thermes à quatre bassins de couleur, une vanne chacun. Deux couleurs, et elles seules, dissolvent le calcaire du fond : mosaïque et niche. L'indice est sur le linteau |
 | Roulotte sur échasses | Cabane d'un herboriste au-dessus de l'acide, avec carnet et graines |
-| Gueule de travertin | Grotte dont les stalactites soufflent un air de flûte |
+| Gueule de travertin | Tête de pierre bouche ouverte. Le vent joue cinq notes dans huit stalactites ; les rejouer fait céder la dalle du gosier |
 
 ## Butin propre au biome
-- **Fabrication clé :** Bottes cirées au mucus. Protègent de l'acide 60 s, puis de l'ichor.
+- **Fabrication clé :** Bottes cirées au mucus. Protègent de l'acide 60 s, la réserve se refait au sec. L'ichor viendra avec les Entrailles.
 - **Trophée :** Fiole de Vitriol. Lance une flaque qui, au choix, ralentit ou propulse.

@@ -1,15 +1,16 @@
 #!/bin/sh
-# Dessine une vraie caverne de chaque biome dans .run/apercu/ (monde jetable). Usage : tools/apercu.sh [graine]
+# Dessine de vrais lieux du Nether dans .run/apercu/ (monde jetable). Usage : tools/apercu.sh [graine]
+# NA_ONLY=sulfur,terraces : seulement ces vues ; NA_LISSAGE=2 : bords lissés, quatre fois plus long.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/tools/world.sh"
 BIN=$("$ROOT/tools/luanti_bin.sh")
-OUT="$ROOT/.run/apercu"; WORK="$ROOT/tests/_tmp/apercu"; W="$WORK/user/worlds/apercu"
+OUT="$ROOT/.run/apercu"; WORK="$ROOT/tests/_tmp/apercu${NA_WORK:-}"; W="$WORK/user/worlds/apercu"
 [ -d "$WORK" ] && rm -r "$WORK"
 mkdir -p "$OUT"
 make_world "$WORK/user" "$W" "$ROOT/tools/netheraddons_apercu" "$ROOT/.deps/mods/nether" "$ROOT/.deps/mods/mobs"
 cat > "$WORK/luanti.conf" <<EOF
-port = 30993
+port = ${NA_PORT:-30993}
 bind_address = 127.0.0.1
 server_announce = false
 mg_name = v7
@@ -17,17 +18,21 @@ fixed_map_seed = ${1:-20261227}
 nether_depth_ymin = -10000
 na_apercu_only = ${NA_ONLY:-}
 EOF
+G="$ROOT/.deps/games/minetest/mods"
+python3 -I "$ROOT/tools/images.py" raw "$WORK/textures.raw" "$G/default/textures" "$G/vessels/textures" "$G/beds/textures" \
+	"$G/wool/textures" "$ROOT/.deps/mods/nether/textures" "$ROOT/textures" &
 LUANTI_USER_PATH="$WORK/user" MINETEST_USER_PATH="$WORK/user" "$BIN" --server --world "$W" \
 	--config "$WORK/luanti.conf" --logfile "$WORK/server.log" > "$WORK/server.out" 2>&1 || true
-grep -a "\[apercu\]\|ERROR\[" "$WORK/server.log" | sed 's/^.*\[apercu\] /  /'
-python3 -I "$ROOT/tools/images.py" raw "$ROOT/textures" "$WORK/textures.raw"
-[ -n "${NA_ONLY:-}" ] && exit 0 # mesure de temps seulement
-for f in "$W"/apercu_*; do
-	b=${f##*/apercu_}
-	(luajit "$ROOT/tools/apercu.lua" "$f" "$WORK/textures.raw" "$WORK/$b.ppm" \
-		&& python3 -I "$ROOT/tools/images.py" png "$WORK/$b.ppm" "$OUT/$b.png") &
-done
+grep -a "\[apercu\]\|ERROR\[" "$WORK/server.log" | sed 's/^.*\[apercu\] /  /' || true
 wait
-cd "$WORK" && python3 -I "$ROOT/tools/planche.py" "$OUT/planche.png" sulfur.ppm titans.ppm obsidian.ppm mechanical.ppm \
-	entrails.ppm abyss.ppm abyss2.ppm
-echo "$OUT/planche.png"
+for f in "$W"/apercu_*; do echo "${f##*/apercu_}"; done | xargs -P 4 -I{} sh -c \
+	'luajit "$1/tools/apercu.lua" "$2/apercu_{}" "$3/textures.raw" "$1/models" "$3/{}.ppm" \
+	&& python3 -I "$1/tools/images.py" png "$3/{}.ppm" "$4/{}.png"' sh "$ROOT" "$W" "$WORK" "$OUT"
+[ -n "${NA_ONLY:-}" ] && [ -z "${NA_PLANCHE:-}" ] && exit 0
+cd "$WORK"; set --
+for b in sulfur sulfur2 terraces creatures creatures2 baths baths2 caravan caravan2 maw maw2 titans obsidian mechanical entrails abyss abyss2; do
+	[ -f "$b.ppm" ] && set -- "$@" "$b.ppm"
+done
+P="$OUT/planche${NA_PLANCHE:-}.png"
+python3 -I "$ROOT/tools/planche.py" "$P" "$@"
+echo "$P"

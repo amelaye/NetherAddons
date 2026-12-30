@@ -6,7 +6,7 @@ Chaque lot est jouable et validé avant le suivant.
 |---|---|---|
 | 0. Socle ✔ | Mod vide, réglages, `/na_ou`, monde de test | Il charge sans erreur avec et sans Technic |
 | 1. Régions ✔ | Six biomes repeints, sans relief | Même graine, même carte dans deux ordres d'exploration |
-| 2. Marais complet | Relief, geysers, gaz, 4 créatures, 3 petites structures | Une heure de jeu agréable, portails sûrs |
+| 2. Marais complet (à valider en jeu) | Relief, geysers, gaz, 4 créatures, 3 petites structures | Une heure de jeu agréable, portails sûrs |
 | 3. L'Alambic Noyé | Assemblage, autel, moteur de boss, Dame Vitriol | Combat à 1 et à 4 joueurs |
 | 4. Titans | Biome, Nef des Côtes, L'Inachevé | Idem |
 | 5. Désert | Biome, tempêtes, Palais Renversé, Le Souffleur | Idem |
@@ -22,11 +22,9 @@ Les lots 2 et 3 forment une **tranche complète** : tout ce qui sera réutilisé
 Une merveille peut être avancée dans le lot de son biome si le temps le permet : c'est un bon premier essai d'assemblage, sans boss.
 
 ## Reprise
-Arrêté le 27 décembre 2026 après le lot 1.
-- **À faire d'abord :** relancer `make itest` et `make apercu`. Le dernier test complet réussi date d'avant le passage aux textures 16 × 16 ; celui d'après a été interrompu. Seuls les textures et leur affichage ont changé entre les deux.
-- **À demander :** l'avis sur les textures en style Minecraft.
-- **Ensuite :** lot 2, le marais complet.
-- **Jamais testé :** la connexion d'un vrai joueur, et l'arrivée réelle d'un portail (seul le calcul de sa position au-dessus des lacs l'est).
+Lot 2 codé le 30 décembre 2026.
+- **À faire :** une heure de jeu par l'administratrice (`make server-start`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés : les aperçus viennent de notre propre moteur de dessin.
+- **Ensuite :** lot 3, l'Alambic Noyé, après un nouveau go.
 
 ## Tests automatiques
 - Fonctions pures (régions, tirages, placement) testables avec `luajit`, sans le jeu.
@@ -61,3 +59,7 @@ Tests uniquement sur un monde jetable ou une copie. Jamais sur le monde du serve
 - 2026-12-27 : textures en style Minecraft par défaut, 16 × 16. Deux essais écartés : contours noirs (« trop dessinées »), puis reliefs éclairés (« trop détaillées »).
 - 2026-12-27 : lacs et matières compris, la peinture coûte 28 à 34 % du temps de `nether` par chunk, pour une cible de 30 %. À remesurer sur le serveur.
 - 2026-12-27 : combinaison antiradiation fournie par `hazmat_suit`, pas de doublon dans le mod.
+- 2026-12-30 : un vrai client se connecte sans fenêtre (`video_driver = null`). `make itest` s'en sert pour mesurer envols, dégâts, brouillard et mécanismes.
+- 2026-12-30 : petites structures dessinées en Lua plutôt qu'en `.mts` : elles varient, se relisent et se testent. Aucun mécanisme n'écrit sur la carte, tout se recalcule depuis le lieu.
+- 2026-12-30 : lacs, terrasses et lieux évitent la roche profonde (bruit sous 0,5), où `nether` cache des sources de lave. La place des lacs a donc changé depuis le lot 1 : un monde commencé avant le signale dans son journal.
+- 2026-12-30 : boue ralentie par `speed_walk`, réglage distinct de celui de `3d_armor`.

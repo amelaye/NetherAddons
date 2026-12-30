@@ -12,8 +12,11 @@ netheraddons/
   src/worldgen_guard.lua prévient si la carte change sur un monde commencé
   src/commands.lua       commandes admin
   src/mapgen.lua         la passe unique
-  src/biomes/*.lua       un fichier par biome
-  src/structures/        placement, assemblage, plans, coffres, arènes
+  src/cave.lua           lire les cavernes par le calcul, sans la carte
+  src/terraces.lua       cascades de vasques
+  src/biomes/<biome>/    ce qui est propre à un biome : décors, dangers, objets
+  src/players.lua        une seule boucle par joueur, à laquelle les autres s'inscrivent
+  src/structures/        placement, plans (en Lua), coffres, mécanismes ; un fichier par petit lieu
   src/mobs/              une créature par fichier, bosses/, moteur de boss
   src/ambiance.lua       ciel, brouillard, sons, tempêtes
   src/radiation.lua      dose, compteur Geiger, décontamination
@@ -78,6 +81,8 @@ Valeurs cibles, à mesurer sur la machine du serveur :
 | Créatures actives par joueur | ≤ 12 |
 | Dose de radiation | ≤ 0,5 ms par pas à 20 joueurs |
 | Ambiance et tempêtes | ≤ 1 ms par pas à 20 joueurs |
+
+Mesuré le 30 décembre 2026 sur le poste de développement : 43 à 47 % du temps de `nether` par chunk, au-delà de la cible de 30 %. La peinture en prend la moitié. S'y ajoute la recherche des lieux, une seule fois par région : 0,1 s en moyenne, 0,45 s au pire.
 
 ABM : à éviter. Préférer les minuteurs de nœud ; sinon, borner `min_y` et `max_y` au Nether.
 

@@ -1,132 +1,290 @@
--- Dessine un extrait de caverne (tools/apercu.sh). Usage : apercu.lua <extrait> <textures.raw> <sortie.ppm>
--- Rendu simplifié : textures et lumière du monde, sans brouillard, plantes ni ombres douces du vrai client.
+-- Dessine un extrait du monde (tools/apercu.sh).
+-- Usage : apercu.lua <extrait> <textures.raw> <dossier models> <sortie.ppm>
+-- Rendu simplifié : textures, formes, lumière du monde, brouillard et créatures ; sans ombres douces ni animation.
+local root = arg[0]:match("^(.*)/[^/]+$")
+local b3d = dofile(root .. "/b3d.lua")
 local f = assert(io.open(arg[1], "rb"))
-local W, H, view, list = f:read("*l"):match("^(%d+) (%d+) (%S+) (.*)$")
-W, H = tonumber(W), tonumber(H)
+local head = assert(loadstring(f:read("*l")))()
 local cells = f:read("*a")
 f:close()
+local W, H, info = head.w, head.h, head.nodes
+local floor, abs, min, max, sqrt = math.floor, math.abs, math.min, math.max, math.sqrt
 
 local tex = {}
 do
 	local t = assert(io.open(arg[2], "rb"))
 	while true do
-		local name = t:read("*l")
-		if not name then break end
-		local short, n = name:match("^(%S+) (%d+)$")
-		tex[short] = { n = tonumber(n), px = t:read(n * n * 3) }
+		local line = t:read("*l")
+		if not line then break end
+		local name, w, h = line:match("^(%S+) (%d+) (%d+)$")
+		tex[name] = { w = tonumber(w), h = tonumber(h), px = t:read(w * h * 4) }
 	end
 	t:close()
 end
-local FLAT = { ["nether:rack"] = { 96, 34, 34 }, ["nether:rack_deep"] = { 40, 44, 72 },
-	["nether:glowstone"] = { 255, 214, 120 },
-	["nether:sand"] = { 110, 70, 60 }, ["default:lava_source"] = { 255, 110, 20 },
-	["nether:lava_source"] = { 255, 110, 20 },
-	["nether:geode"] = { 170, 30, 70 }, ["nether:brick"] = { 60, 20, 24 } }
-local AIR = { air = true, ignore = true, ["nether:airlike_darkness"] = true }
-local info = {}
-for name in list:gmatch("[^,]+") do
-	local short = name:match("^netheraddons:(.+)$")
-	local liquid = short and (short:match("^(.+)_source$") or short:match("^(.+)_flowing$"))
-	short = liquid or short
-	info[#info + 1] = { air = AIR[name] or name:find("^xnether:grass") ~= nil, tex = short and tex[short],
-		liquid = liquid,
-		flat = FLAT[name] or { 90, 60, 80 }, glow = name:find("lava") or name:find("glowstone") }
+local MISSING = { w = 1, h = 1, px = "\170\80\170\255" }
+local function find_tex(name) return tex[(name or ""):match("^%(*([%w_%.%-]+%.png)") or ""] or MISSING end
+for _, n in ipairs(info) do
+	n.tex = {}
+	for i = 1, 6 do n.tex[i] = find_tex(n.tiles[i] or n.tiles[#n.tiles]) end
 end
+
 local function at(x, y, z)
 	if x < 0 or y < 0 or z < 0 or x >= W or y >= H or z >= W then return nil end
-	local i = (z * W * H + y * W + x) * 2 + 1
-	return info[cells:byte(i)], cells:byte(i + 1)
+	local i = (z * W * H + y * W + x) * 3 + 1
+	local a, b, c = cells:byte(i, i + 2)
+	return info[a * 256 + b], c
 end
 
-local function trace(ox, oy, oz, dx, dy, dz)
-	local x, y, z = math.floor(ox), math.floor(oy), math.floor(oz)
-	local sx, sy, sz = dx < 0 and -1 or 1, dy < 0 and -1 or 1, dz < 0 and -1 or 1
-	local ax, ay, az = math.abs(1 / dx), math.abs(1 / dy), math.abs(1 / dz)
-	local tx = (dx < 0 and ox - x or x + 1 - ox) * ax
-	local ty = (dy < 0 and oy - y or y + 1 - oy) * ay
-	local tz = (dz < 0 and oz - z or z + 1 - oz) * az
-	local _, light = at(x, y, z)
-	while true do
-		local t, face
-		if tx < ty and tx < tz then t, face, x, tx = tx, 1, x + sx, tx + ax
-		elseif ty < tz then t, face, y, ty = ty, 2, y + sy, ty + ay
-		else t, face, z, tz = tz, 3, z + sz, tz + az end
-		local node, l = at(x, y, z)
-		if not node then return nil, t end
-		if not node.air then return node, t, face, light, face == 2 and sy or 0 end
-		light = l
+local function sample(t, u, v)
+	local side = t.w -- image animée : première vignette
+	local rows = t.h > t.w and t.h % t.w == 0 and side or t.h
+	local x, y = floor(u * side) % side, floor(v * rows) % rows
+	local i = (y * t.w + x) * 4 + 1
+	return t.px:byte(i, i + 3)
+end
+
+-- Face touchée d'une boîte : t, normale, u, v
+local function hit_box(b, ox, oy, oz, dx, dy, dz)
+	local t0, t1, axis, sign = -1e9, 1e9, 1, 1
+	for i = 1, 3 do
+		local o, d = i == 1 and ox or i == 2 and oy or oz, i == 1 and dx or i == 2 and dy or dz
+		local a, c = (b[i] - o) / d, (b[i + 3] - o) / d
+		local s = -1
+		if a > c then a, c, s = c, a, 1 end
+		if a > t0 then t0, axis, sign = a, i, s end
+		t1 = min(t1, c)
 	end
+	if t0 > t1 or t0 < 1e-4 then return nil end
+	return t0, axis, sign
+end
+local function face_uv(axis, sign, x, y, z)
+	if axis == 1 then return sign > 0 and 3 or 4, z, -y end
+	if axis == 2 then return sign > 0 and 1 or 2, x, z end
+	return sign > 0 and 5 or 6, x, -y
 end
 
--- Caméra : au centre, à hauteur d'yeux au-dessus du sol, tournée vers la plus belle perspective
-local cx, cz, cy = W / 2 + 0.5, W / 2 + 0.5, 20
-while at(W / 2, cy - 1, W / 2) and at(W / 2, cy - 1, W / 2).air and cy > 2 do cy = cy - 1 end
-while at(W / 2, cy, W / 2) and not at(W / 2, cy, W / 2).air and cy < H - 6 do cy = cy + 1 end
-cy = cy + 4.6
-local yaw, best, pitch = 0, -1, -0.08
-local rx, rz = view:match("^lac,(%d+),(%d+)$")
-if rx then
-	-- Lac au centre de l'extrait (surface à la hauteur 20) : essayer beaucoup de points de vue, garder celui d'où l'on
-	-- voit le plus de liquide sans être collé à une paroi
-	local mx, mz = W / 2, W / 2
-	for i = 0, 31 do
-		for _, reach in ipairs({ 0.9, 1.15, 1.4, 1.7 }) do
-			for _, up in ipairs({ 4, 7, 11, 16 }) do
-				local a = i * math.pi / 16
-				local x, y, z = mx + math.cos(a) * rx * reach + 0.5, 19 + up + 0.5, mz + math.sin(a) * rz * reach + 0.5
-				local node = at(math.floor(x), math.floor(y), math.floor(z))
-				if node and node.air then
-					local look, score = math.atan2(mz - z, mx - x), 0
-					local tilt = -math.min(0.55, up / (rx * reach + 1) * 0.6)
-					for h = -5, 5 do
-						for v = -3, 3 do
-							local b = look + h * 0.13
-							local hit, t = trace(x, y, z, math.cos(b) + 1e-6, tilt + v * 0.13, math.sin(b) + 1e-6)
-							if t < 4 then score = score - 1.5 end
-							if hit and hit.liquid then score = score + 0.7 end
-							score = score + math.min(t, 40) / 80
+-- Créatures : triangles dans le repère de l'extrait
+local meshes = {}
+for _, e in ipairs(head.entities or {}) do
+	local m = b3d.load(arg[3] .. "/" .. e.mesh, e.frame or 1)
+	local c, s, scale = math.cos(e.yaw), math.sin(e.yaw), (e.scale or 1) / 10
+	local tris, r2 = {}, 0
+	for _, t in ipairs(m) do
+		local q = { tex = find_tex(e.textures[t.brush] or e.textures[1]), light = e.light }
+		for i = 1, 3 do
+			local v = t[i]
+			local x, y, z = v[1] * scale, v[2] * scale, v[3] * scale
+			q[i] = { x * c - z * s + e.x, y + e.y, x * s + z * c + e.z, v[4], v[5] }
+			r2 = max(r2, x * x + y * y + z * z)
+		end
+		tris[#tris + 1] = q
+	end
+	meshes[#meshes + 1] = { x = e.x, y = e.y, z = e.z, r2 = r2, tris = tris, alpha = e.alpha }
+end
+local function hit_mesh(ox, oy, oz, dx, dy, dz, limit)
+	local br, bg, bb, bt, bn, ba
+	for _, m in ipairs(meshes) do
+		local cx, cy, cz = m.x - ox, m.y - oy, m.z - oz
+		local along = cx * dx + cy * dy + cz * dz
+		if cx * cx + cy * cy + cz * cz - along * along <= m.r2 then
+			for _, q in ipairs(m.tris) do
+				local a, b, c = q[1], q[2], q[3]
+				local e1x, e1y, e1z = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+				local e2x, e2y, e2z = c[1] - a[1], c[2] - a[2], c[3] - a[3]
+				local px, py, pz = dy * e2z - dz * e2y, dz * e2x - dx * e2z, dx * e2y - dy * e2x
+				local det = e1x * px + e1y * py + e1z * pz
+				if abs(det) > 1e-9 then
+					local tx, ty, tz = ox - a[1], oy - a[2], oz - a[3]
+					local u = (tx * px + ty * py + tz * pz) / det
+					if u >= 0 and u <= 1 then
+						local qx, qy, qz = ty * e1z - tz * e1y, tz * e1x - tx * e1z, tx * e1y - ty * e1x
+						local v = (dx * qx + dy * qy + dz * qz) / det
+						local t = (e2x * qx + e2y * qy + e2z * qz) / det
+						if v >= 0 and u + v <= 1 and t > 0.01 and t < (bt or limit) then
+							local w = 1 - u - v
+							local r, g, bl, al = sample(q.tex, a[4] * w + b[4] * u + c[4] * v, a[5] * w + b[5] * u + c[5] * v)
+							if al > 100 then
+								local ny = abs(e1z * e2x - e1x * e2z) / sqrt((e1y * e2z - e1z * e2y) ^ 2
+									+ (e1z * e2x - e1x * e2z) ^ 2 + (e1x * e2y - e1y * e2x) ^ 2)
+								br, bg, bb, bt, bn, ba = r, g, bl, t, 0.7 + 0.3 * ny, m.alpha or 1
+								br, bg, bb = br * q.light, bg * q.light, bb * q.light
+							end
 						end
 					end
-					if score > best then best, cx, cy, cz, yaw, pitch = score, x, y, z, look, tilt end
 				end
 			end
 		end
 	end
-end
-for i = 0, rx and -1 or 35 do
-	local a, sum = i * math.pi / 18, 0
-	for d = -3, 3 do
-		for p = -1, 1 do
-			local b = a + d * 0.13
-			local _, t = trace(cx, cy, cz, math.cos(b) + 1e-6, p * 0.2 - 0.05, math.sin(b) + 1e-6)
-			sum = sum + math.min(t, 45)
-		end
-	end
-	if sum > best then yaw, best = a, sum end
+	return bt, br, bg, bb, bn, ba
 end
 
-local PW, PH, SS = 640, 360, 1
+local function bright(l) return (l / 15) ^ 1.15 * 0.97 + 0.05 end
+
+-- Suit un rayon : couleur, distance. Les blocs translucides s'accumulent en chemin.
+local function trace(ox, oy, oz, dx, dy, dz)
+	local x, y, z = floor(ox), floor(oy), floor(oz)
+	local sx, sy, sz = dx < 0 and -1 or 1, dy < 0 and -1 or 1, dz < 0 and -1 or 1
+	local ax, ay, az = abs(1 / dx), abs(1 / dy), abs(1 / dz)
+	local tx, ty = (dx < 0 and ox - x or x + 1 - ox) * ax, (dy < 0 and oy - y or y + 1 - oy) * ay
+	local tz = (dz < 0 and oz - z or z + 1 - oz) * az
+	local prev, light = at(x, y, z)
+	local vr, vg, vb, clear = 0, 0, 0, 1 -- voile traversé, transparence restante
+	while true do
+		local t, face, sign
+		if tx < ty and tx < tz then t, face, sign, x, tx = tx, 1, -sx, x + sx, tx + ax
+		elseif ty < tz then t, face, sign, y, ty = ty, 2, -sy, y + sy, ty + ay
+		else t, face, sign, z, tz = tz, 3, -sz, z + sz, tz + az end
+		local node, l = at(x, y, z)
+		if not node then return nil, t, nil, nil, vr, vg, vb, clear end
+		if node.kind == "cube" then
+			local px, py, pz = ox + dx * t, oy + dy * t, oz + dz * t
+			local side, u, v = face_uv(face, sign, px, py, pz)
+			local r, g, b = sample(node.tex[node.faces and node.faces[side] or side], u, v)
+			local k = max(bright(light), node.glow and bright(node.glow) or 0)
+				* (face == 2 and (sign > 0 and 1 or 0.6) or face == 1 and 0.8 or 0.7)
+			return node, t, r * k, { g * k, b * k }, vr, vg, vb, clear
+		elseif node.kind == "blend" then
+			if prev ~= node then
+				local px, py, pz = ox + dx * t, oy + dy * t, oz + dz * t
+				local _, u, v = face_uv(face, sign, px, py, pz)
+				local r, g, b, a = sample(node.tex[1], u, v)
+				local k, o = bright(l), a / 255 * clear
+				vr, vg, vb, clear = vr + r * k * o, vg + g * k * o, vb + b * k * o, clear - o
+			end
+			light = l
+		elseif node.kind ~= "air" then
+			local lx, ly, lz = ox - x - 0.5, oy - y - 0.5, oz - z - 0.5
+			local best, br, bg, bb
+			if node.kind == "plant" then
+				for i = -1, 1, 2 do
+					-- plan vertical en diagonale : x = i * z
+					local d = dx - i * dz
+					local q = abs(d) > 1e-6 and (i * lz - lx) / d or -1
+					local px, py = lx + dx * q, ly + dy * q
+					if q > 0 and abs(px) <= 0.36 and abs(py) <= 0.5 and q < (best or 1e9) then
+						local r, g, b, a = sample(node.tex[1], px / 0.72 + 0.5, 0.5 - py)
+						if a > 100 then best, br, bg, bb = q, r, g, b end
+					end
+				end
+			else
+				for _, box in ipairs(node.boxes) do
+					local q, axis, s = hit_box(box, lx, ly, lz, dx, dy, dz)
+					if q and q < (best or 1e9) then
+						local side, u, v = face_uv(axis, s, lx + dx * q + 0.5, ly + dy * q + 0.5, lz + dz * q + 0.5)
+						local r, g, b, a = sample(node.tex[node.faces and node.faces[side] or side], u, v)
+						if a > 100 then
+							local k = axis == 2 and (s > 0 and 1 or 0.6) or axis == 1 and 0.8 or 0.7
+							best, br, bg, bb = q, r * k, g * k, b * k
+						end
+					end
+				end
+			end
+			if best then
+				local k = max(bright(l), node.glow and bright(node.glow) or 0)
+				return node, best, br * k, { bg * k, bb * k }, vr, vg, vb, clear
+			end
+			light = l
+		else
+			light = l
+		end
+		prev = node
+	end
+end
+local function free(node) return node and (node.kind == "air" or node.kind == "plant") end
+
+-- Caméra ---------------------------------------------------------------------------------------------------------
+local cx, cy, cz, yaw, pitch
+local function liquid_view(rx, rz)
+	-- Liquide au centre de l'extrait (surface à la hauteur 20) : garder le point de vue d'où l'on en voit le plus
+	local best, mx, mz = -1e9, W / 2, W / 2
+	for i = 0, 31 do for _, reach in ipairs({ 0.9, 1.15, 1.4, 1.7 }) do for _, up in ipairs({ 4, 7, 11, 16 }) do
+		local a = i * math.pi / 16
+		local x, y, z = mx + math.cos(a) * rx * reach + 0.5, 19 + up + 0.5, mz + math.sin(a) * rz * reach + 0.5
+		if free(at(floor(x), floor(y), floor(z))) then
+			local look, score = math.atan2(mz - z, mx - x), 0
+			local tilt = -min(0.55, up / (rx * reach + 1) * 0.6)
+			for h = -5, 5 do for v = -3, 3 do
+				local b = look + h * 0.13
+				local hit, t = trace(x, y, z, math.cos(b) + 1e-6, tilt + v * 0.13, math.sin(b) + 1e-6)
+				if t < 4 then score = score - 1.5 end
+				if hit and hit.liquid then score = score + 0.7 end
+				score = score + min(t, 40) / 80
+			end end
+			if score > best then best, cx, cy, cz, yaw, pitch = score, x, y, z, look, tilt end
+		end
+	end end end
+end
+-- Tourne autour d'un sujet pour trouver le point de vue le plus dégagé
+local function orbit_view(o)
+	local best = -1e9
+	for i = 0, 47 do for _, reach in ipairs(o.reach) do for _, up in ipairs(o.up) do
+		local a = i * math.pi / 24
+		local x, y, z = o.x + math.cos(a) * reach, o.y + up, o.z + math.sin(a) * reach
+		if free(at(floor(x), floor(y), floor(z))) then
+			local look, dist = math.atan2(o.z - z, o.x - x), sqrt(reach * reach + up * up)
+			local tilt, score = -up / reach, 0
+			for h = -4, 4 do for v = -3, 3 do
+				local b, p = look + h * o.wide / 4, tilt + v * o.wide / 6
+				local n = sqrt(1 + p * p)
+				local _, t = trace(x, y, z, math.cos(b) / n + 1e-6, p / n, math.sin(b) / n + 1e-6)
+				score = score + min(t / dist, 1) - (t < 3 and 2 or 0)
+			end end
+			if o.from then score = score - 6 * (1 - math.cos(a - o.from)) end
+			if score > best then best, cx, cy, cz, yaw, pitch = score, x, y, z, look, tilt end
+		end
+	end end end
+end
+
+if head.camera then
+	local c = head.camera
+	cx, cy, cz, yaw, pitch = c.x, c.y, c.z, c.yaw, c.pitch
+elseif head.lake then liquid_view(head.lake[1], head.lake[2])
+elseif head.orbit then orbit_view(head.orbit) end
+if not cx then
+	cx, cz, cy = W / 2 + 0.5, W / 2 + 0.5, 20
+	while free(at(W / 2, cy - 1, W / 2)) and cy > 2 do cy = cy - 1 end
+	while at(W / 2, cy, W / 2) and not free(at(W / 2, cy, W / 2)) and cy < H - 6 do cy = cy + 1 end
+	cy, pitch, yaw = cy + 4.6, -0.08, 0
+	local best = -1
+	for i = 0, 35 do
+		local a, sum = i * math.pi / 18, 0
+		for d = -3, 3 do for p = -1, 1 do
+			local b = a + d * 0.13
+			local _, t = trace(cx, cy, cz, math.cos(b) + 1e-6, p * 0.2 - 0.05, math.sin(b) + 1e-6)
+			sum = sum + min(t, 45)
+		end end
+		if sum > best then yaw, best = a, sum end
+	end
+end
+
+local PW, PH = 640, 360
+local SS = tonumber(os.getenv("NA_LISSAGE") or 1)
+local zoom = head.zoom or 0.95
 local out = { ("P6\n%d %d\n255\n"):format(PW, PH) }
 local ca, sa = math.cos(yaw), math.sin(yaw)
+local fog = head.fog
 local function shade(px, py)
-	local u, v = (px / PW * 2 - 1) * 0.95, (1 - py / PH * 2) * 0.95 * PH / PW + pitch
-	local dx, dy, dz = ca - sa * u + 1e-7, v + 1e-7, sa + ca * u + 1e-7
-	local len = math.sqrt(dx * dx + dy * dy + dz * dz)
+	-- l'axe des x de Luanti va vers la droite quand on regarde vers +z : la droite est (sin, -cos)
+	local u, v = (px / PW * 2 - 1) * zoom, (1 - py / PH * 2) * zoom * PH / PW + pitch
+	local dx, dy, dz = ca + sa * u + 1e-7, v + 1e-7, sa - ca * u + 1e-7
+	local len = sqrt(dx * dx + dy * dy + dz * dz)
 	dx, dy, dz = dx / len, dy / len, dz / len
-	local node, t, face, light, up = trace(cx, cy, cz, dx, dy, dz)
-	if not node then return 0, 0, 0 end
-	local x, y, z = cx + dx * t, cy + dy * t, cz + dz * t
-	local r, g, b
-	if node.tex then
-		local a1, a2 = face == 1 and z or x, face == 2 and z or -y
-		local n = node.tex.n
-		local i = ((math.floor(a2 * 16) % n) * n + math.floor(a1 * 16) % n) * 3 + 1
-		r, g, b = node.tex.px:byte(i, i + 2)
-	else r, g, b = node.flat[1], node.flat[2], node.flat[3] end
-	local k = (light / 15) ^ 1.15 * 0.97 + 0.05
-	k = k * (face == 2 and (up < 0 and 1 or 0.6) or face == 1 and 0.8 or 0.7)
-	if node.glow then k = 1 end
-	return r * k, g * k, b * k
+	local node, t, r, gb, vr, vg, vb, clear = trace(cx, cy, cz, dx, dy, dz)
+	local g, b
+	if node then g, b = gb[1], gb[2] elseif fog then r, g, b = fog[1], fog[2], fog[3] else r, g, b = 0, 0, 0 end
+	if #meshes > 0 then
+		local mt, mr, mg, mb, k, alpha = hit_mesh(cx, cy, cz, dx, dy, dz, node and t or 200)
+		if mt then
+			t, node = mt, true
+			r, g, b = r + (mr * k - r) * alpha, g + (mg * k - g) * alpha, b + (mb * k - b) * alpha
+		end
+	end
+	r, g, b = r * clear + vr, g * clear + vg, b * clear + vb
+	if fog and node then
+		local k = max(0, min(1, (t / fog[4] - fog[5]) / (1 - fog[5])))
+		r, g, b = r + (fog[1] - r) * k, g + (fog[2] - g) * k, b + (fog[3] - b) * k
+	end
+	return r, g, b
 end
 for py = 0, PH - 1 do
 	local row = {}
@@ -136,11 +294,11 @@ for py = 0, PH - 1 do
 			local r1, g1, b1 = shade(px + (i + 0.5) / SS, py + (j + 0.5) / SS)
 			r, g, b = r + r1, g + g1, b + b1
 		end end
-		local function c(v) return math.floor(math.min(255, 255 * (v / SS / SS / 255) ^ 0.8)) end
+		local function c(v) return floor(min(255, 255 * (max(v, 0) / SS / SS / 255) ^ 0.8)) end
 		row[#row + 1] = string.char(c(r), c(g), c(b))
 	end
 	out[#out + 1] = table.concat(row)
 end
-local o = assert(io.open(arg[3], "wb"))
+local o = assert(io.open(arg[4], "wb"))
 o:write(table.concat(out))
 o:close()
