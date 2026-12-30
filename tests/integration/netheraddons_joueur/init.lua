@@ -1273,6 +1273,14 @@ function parts.palais(player)
 			"les meubles du palais restent, ceux des joueurs se reprennent")
 	set(mine, "air")
 
+	-- la commande de visite, telle que l'administratrice s'en servira
+	local visit_command = core.registered_chatcommands["na_visite"]
+	check(not visit_command.func(player:get_player_name(), "plage"), "na_visite : lieu inconnu refusé")
+	check(visit_command.func(player:get_player_name(), " palais"), "na_visite palais : trouve")
+	wait(0.5)
+	local there = na.structures.site_at(vector.round(player:get_pos()), "palace")
+	check(there ~= nil, "na_visite palais : on y est")
+
 	-- Quatre salles, quatre différences
 	local oddities = palace.oddities(s)
 	for i, o in ipairs(oddities) do

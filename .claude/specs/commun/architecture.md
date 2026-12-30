@@ -94,4 +94,4 @@ ABM : à éviter. Préférer les minuteurs de nœud ; sinon, borner `min_y` et `
 En place : poids de chaque biome par étage, taille des régions, délai de renaissance, multiplicateur de PV des boss. À venir : présence des grands sites, tempêtes, réponse immunitaire, vitesse de la dose, usure du Rouillard.
 
 ## Commandes admin
-`/na_ou`, `/na_cherche <biome>`, `/na_visite` (aller au grand site le plus proche), `/na_boss <etat|reset|renaissance>`. Privilège `server`.
+`/na_ou`, `/na_cherche <biome>`, `/na_visite [alambic|nef|palais]` (aller au grand site le plus proche), `/na_tempete` (phase suivante de la tempête du désert), `/na_boss <etat|reset|renaissance>`. Privilège `server`.

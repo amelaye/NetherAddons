@@ -23,7 +23,7 @@ Une merveille peut être avancée dans le lot de son biome si le temps le permet
 
 ## Reprise
 Lots 2 à 5 codés le 30 décembre 2026.
-- **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
+- **À faire :** les jouer (`NA_SURVIE=1 tools/server.sh start`, puis `/na_visite palais`, `nef` ou `alambic`). Rien n'a encore été vu dans un vrai client graphique, ni les sons écoutés.
 - **Ensuite :** lot 6, les Terres mécaniques, après un nouveau go.
 
 ## Tests automatiques

@@ -42,26 +42,32 @@ return function(regions, biomes, structures, bosses)
 		end,
 	})
 
-	-- Grand site le plus proche, dans les régions voisines
-	local function nearest_big(pos)
+	-- Grand site le plus proche, dans les régions voisines ; kind : seulement cette sorte
+	local VISITS = { alambic = "alembic", nef = "nave", palais = "palace" }
+	local function nearest_big(pos, kind)
 		local best, best_d
 		local cx, cz = math.floor(pos.x / regions.size), math.floor(pos.z / regions.size)
 		for stage = 1, 3 do for i = cx - 3, cx + 3 do for j = cz - 3, cz + 3 do
-			for _, s in ipairs(structures.sites(regions:cell(stage, i, j))) do
+			local cell = regions:cell(stage, i, j)
+			local wanted = not kind or cell.biome == structures.kinds[kind].biome
+			for _, s in ipairs(wanted and structures.sites(cell) or {}) do
 				local d = (s.x - pos.x) ^ 2 + (s.z - pos.z) ^ 2
-				if structures.kinds[s.kind].big and (not best or d < best_d) then best, best_d = s, d end
+				if structures.kinds[s.kind].big and (not kind or s.kind == kind) and (not best or d < best_d) then best,
+					best_d = s, d end
 			end
 		end end end
 		return best
 	end
 
 	core.register_chatcommand("na_visite", {
+		params = "[alambic|nef|palais]",
 		description = S("Téléporte au grand site le plus proche"),
 		privs = { server = true },
-		func = function(name)
-			local player = core.get_player_by_name(name)
+		func = function(name, param)
+			local player, kind = core.get_player_by_name(name), VISITS[param:trim()]
 			if not player then return false, S("Tu dois être en jeu.") end
-			local site = nearest_big(player:get_pos())
+			if param:trim() ~= "" and not kind then return false, S("Lieux possibles : alambic, nef, palais.") end
+			local site = nearest_big(player:get_pos(), kind)
 			if not site then return true, S("Aucun grand site à proximité.") end
 			player:set_pos(structures.world(site, 0, 3, 28))
 			return true, S("@1, en @2.", bosses.defs[site.kind].title, core.pos_to_string(vector.new(site.x, site.y, site.z)))
